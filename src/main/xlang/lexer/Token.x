@@ -101,7 +101,6 @@ struct TokenPosition
     }
     
 
-
     /**
      * Compares two ArrayList token slots by their token positions.
      *
@@ -125,6 +124,8 @@ struct TokenPosition
 
         return TokenPosition.compare(leftToken.pos, rightToken.pos)
     }
+
+
     /**
      * Stores the absolute one-dimensional offset in the source text.
      *

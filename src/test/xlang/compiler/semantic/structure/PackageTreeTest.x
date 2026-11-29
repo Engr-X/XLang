@@ -18,6 +18,7 @@ import xlang.test.TestCase
 import xlang.test.TestGroup
 import xlang.test.TestUnion
 import xlang.util.ArrayList
+import xlang.util.string.String
 
 
 val TEST_GROUP: pointer<TestGroup> = genTest()
@@ -42,6 +43,10 @@ fun genTest() -> pointer<TestGroup>
     result.addTestUnion(new TestUnion(
         TestCase.TYPE,
         new TestCase("getNodesAtPath", getNodesAtPathTest),
+        null))
+    result.addTestUnion(new TestUnion(
+        TestCase.TYPE,
+        new TestCase("getChildren", getChildrenTest),
         null))
     return result
 }
@@ -277,6 +282,94 @@ private fun getNodesAtPathTest() -> int
             .getQualifiedName())
 
     return if missing.length == 0: 0 else: 5
+}
+
+
+private fun getChildrenTest() -> int
+{
+    val root: pointer<PackageNode> = PackageNode.fromRoot()
+    root.addPackage("util")
+    root.addPackage("parser")
+    val program: pointer<PackageNode> =
+        root.addProgram(makeProgram("ArrayList", null))
+    root.addProgram(makeProgram("HashMap", null))
+    val imported: pointer<PackageNode> = root.addImportedProgram(
+        new ImportAPI(null, ImportAPI.STRUCT_TYPE, "String"))
+    val children: pointer<ArrayList> = root.getChildren()
+
+    if children.length != 5:
+        return 1
+
+    var packages: int = 0
+    var programs: int = 0
+    var imports: int = 0
+    var hasUtil: bool = false
+    var hasParser: bool = false
+    var hasArrayList: bool = false
+    var hasHashMap: bool = false
+    var hasString: bool = false
+
+    for (var i: int = 0; i < children.length; i++):
+    {
+        val child: pointer<PackageNode> =
+            children.get(i) as pointer<PackageNode>
+
+        if child == null:
+            return 2
+
+        if child.isPackage():
+            packages++
+        elif child.isProgram():
+            programs++
+        elif child.isImportedProgram():
+            imports++
+        else:
+            return 3
+
+        val name: pointer<char> = child.getOwnName()
+        hasUtil = hasUtil || String.streq(name, "util")
+        hasParser = hasParser || String.streq(name, "parser")
+        hasArrayList = hasArrayList || String.streq(name, "ArrayList")
+        hasHashMap = hasHashMap || String.streq(name, "HashMap")
+        hasString = hasString || String.streq(name, "String")
+    }
+
+    if packages != 2 || programs != 2 || imports != 1:
+        return 4
+
+    if !hasUtil || !hasParser || !hasArrayList || !hasHashMap || !hasString:
+        return 5
+
+    program.addSubProgram(makeProgram("Iterator", null))
+    val programChildren: pointer<ArrayList> = program.getChildren()
+
+    if programChildren.length != 1:
+        return 6
+
+    val subProgram: pointer<PackageNode> =
+        programChildren.get(0) as pointer<PackageNode>
+
+    if subProgram == null || !subProgram.isSubProgram() ||
+        !String.streq(subProgram.getOwnName(), "Iterator"):
+        return 7
+
+    imported.addSubImportedProgram(new ImportAPI(
+        null,
+        ImportAPI.STRUCT_TYPE,
+        "Builder"))
+    val importChildren: pointer<ArrayList> = imported.getChildren()
+
+    if importChildren.length != 1:
+        return 8
+
+    val subImport: pointer<PackageNode> =
+        importChildren.get(0) as pointer<PackageNode>
+
+    if subImport == null || !subImport.isSubImportedProgram() ||
+        !String.streq(subImport.getOwnName(), "Builder"):
+        return 9
+
+    return 0
 }
 
 

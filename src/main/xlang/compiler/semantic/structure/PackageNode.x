@@ -331,11 +331,41 @@ struct PackageNode
     fun getImportAPI() -> pointer<ImportAPI> = this.importAPI
 
 
-    fun getChildrenEntries() -> pointer<ArrayList> =
+    fun getOwnName() -> pointer<char> = this.name
+
+
+    fun getChildren() -> pointer<ArrayList>
+    {
+        val result: pointer<ArrayList> = new ArrayList(sizeof(PackageNode))
+
         if this.children == null:
-            null
-        else:
-            this.children.getEntries()
+            return result
+
+        val entries: pointer<ArrayList> = this.children.getEntries()
+
+        for (var i: int = 0; i < entries.length; i++):
+        {
+            val entry: pointer<MapEntry> = entries.get(i) as pointer<MapEntry>
+            val namedChildren: pointer<ArrayList> =
+                if entry == null:
+                    null
+                else:
+                    entry.value as pointer<ArrayList>
+
+            if namedChildren == null:
+                continue
+
+            for (var j: int = 0; j < namedChildren.length; j++):
+            {
+                val child: pointer<PackageNode> = namedChildren.get(j) as pointer<PackageNode>
+
+                if child != null && child.type != EMPTY_TYPE:
+                    result.push(child)
+            }
+        }
+
+        return result
+    }
 
 
     private fun canContain(child: pointer<PackageNode>) -> bool

@@ -226,7 +226,7 @@ struct PackageTree
         if node == null || current == null || currentPath == null || paths == null:
             return
 
-        val entries: pointer<ArrayList> = node.getChildrenEntries()
+        val entries: pointer<ArrayList> = node.getChildren()
 
         if entries == null:
             return
@@ -371,7 +371,7 @@ struct PackageTree
     }
 
 
-    private fun containContext(root: pointer<PackageNode>, path: pointer<ArrayList>) -> bool
+    private fun containProgram(root: pointer<PackageNode>, path: pointer<ArrayList>) -> bool
     {
         if root == null || path == null:
             return false
@@ -401,11 +401,11 @@ struct PackageTree
                 val remaining: pointer<ArrayList> =
                     path.extract(i + 1, path.length)
 
-                if this.containContext(current.getPackage(name), remaining) ||
-                    this.containContext(current.getProgram(name), remaining) ||
-                    this.containContext(current.getSubProgram(name), remaining) ||
-                    this.containContext(current.getImport(name), remaining) ||
-                    this.containContext(current.getSubImport(name), remaining):
+                if this.containProgram(current.getPackage(name), remaining) ||
+                    this.containProgram(current.getProgram(name), remaining) ||
+                    this.containProgram(current.getSubProgram(name), remaining) ||
+                    this.containProgram(current.getImport(name), remaining) ||
+                    this.containProgram(current.getSubImport(name), remaining):
                     return true
 
                 return false
@@ -437,7 +437,27 @@ struct PackageTree
 
 
     fun containProgram(path: pointer<ArrayList>) -> bool =
-        this.containContext(this.root, path)
+        this.containProgram(this.root, path)
+
+
+    fun containPackage(path: pointer<ArrayList>) -> bool
+    {
+        if path == null || path.length <= 0:
+            return true
+
+        val nodes: pointer<ArrayList> = this.getNodesAtPath(path)
+
+        for (var i: int = 0; i < nodes.length; i++):
+        {
+            val node: pointer<PackageNode> =
+                nodes.get(i) as pointer<PackageNode>
+
+            if node != null && node.isPackage():
+                return true
+        }
+
+        return false
+    }
 
 
     private fun collectNodesAtPath(

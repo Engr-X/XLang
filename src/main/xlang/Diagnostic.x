@@ -25,6 +25,8 @@
 
 package xlang
 
+import xlang.lexer.Token
+import xlang.lexer.TokenPosition
 import xlang.util.ArrayList
 import xlang.util.string.String
 
@@ -41,6 +43,63 @@ import xlang.util.string.String
  */
 struct SourceLocation
 {
+   /**
+    * Creates a source location from the specified token.
+    *
+    * The token's position information, including its offset, line,
+    * column, and length, is used to construct a new SourceLocation.
+    *
+    * @param filePath          the path of the source file containing the token.
+    * @param token             the token from which position information is obtained.
+    *
+    * @return                  a newly allocated SourceLocation containing
+    *                          the file path and token position information.
+    *
+    * @warning                 The token and its position must be valid.
+    */
+    static fun fromToken(filePath: pointer<char>, token: pointer<Token>) -> pointer<SourceLocation>
+    {
+        val pos: pointer<TokenPosition> = token.pos
+        return new SourceLocation(filePath, pos.offset, pos.line, pos.column, pos.length)
+    }
+
+
+    /**
+     * Creates a collection of source locations from the specified tokens.
+     *
+     * Each token is converted into a SourceLocation using fromToken,
+     * preserving the original order of the token collection.
+     *
+     * All generated source locations are associated with the
+     * specified source file path.
+     *
+     * @param filePath          the path of the source file containing the tokens.
+     * @param tokens            the collection of tokens to convert.
+     *
+     * @return                  a newly allocated ArrayList containing the
+     *                          source location of each token.
+    *
+    * @note                    An empty token collection produces an empty
+    *                          source location collection.
+    *
+    * @warning                 The token collection and its elements must
+    *                          be valid.
+    */
+    static fun fromTokens(filePath: pointer<char>, tokens: pointer<ArrayList>) -> pointer<ArrayList>
+    {
+        val res: pointer<ArrayList> = new ArrayList(sizeof(SourceLocation))
+
+        for (var i = 0; i < tokens.length; i++):
+        {
+            val token: pointer<Token> = tokens.get(i) as pointer<Token>
+            val location: pointer<SourceLocation> = fromToken(filePath, token)
+            res.push(location)
+        }
+
+        return res
+    }
+
+
     /**
      * Points to the file path that owns this source range.
      *
@@ -175,6 +234,15 @@ struct Diagnostic
 
     // Diagnostic code for declarations that expand to the same type path.
     static val DUPLICATE_EXPANDED_TYPE_PATH: int = 20
+
+    // Diagnostic code for an unresolved symbol.
+    static val CANNOT_FIND_SYMBOL: int = 21
+
+    // Diagnostic code for an undefined package.
+    static val PACKAGE_NOT_DEFINED: int = 22
+
+    // Diagnostic code for a package whose qualified name conflicts with a type.
+    static val PACKAGE_NAME_CONFLICTS_WITH_TYPE: int = 23
     
 
     // Message for an invalid token.
@@ -238,6 +306,16 @@ struct Diagnostic
 
     // Message for a source file that cannot be read.
     static val CANNOT_READ_FILE_MSG: pointer<char> = "cannot read file: "
+
+    // Message prefix for an unresolved symbol.
+    static val CANNOT_FIND_SYMBOL_MSG: pointer<char> = "cannot find symbol: "
+
+    // Message prefix for an undefined package.
+    static val PACKAGE_NOT_DEFINED_MSG: pointer<char> = "package is not defined: "
+
+    // Message prefix for a package whose qualified name conflicts with a type.
+    static val PACKAGE_NAME_CONFLICTS_WITH_TYPE_MSG: pointer<char> =
+        "conflicts with a type of the same qualified name: "
 
 
     /**
