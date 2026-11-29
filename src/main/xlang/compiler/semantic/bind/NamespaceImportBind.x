@@ -13,35 +13,9 @@ import xlang.compiler.semantic.structure.PackageNode
 import xlang.compiler.semantic.structure.PackageTree
 import xlang.lexer.Token
 import xlang.lexer.TokenPosition
+import xlang.parser.ParserUtil
 import xlang.util.ArrayList
 import xlang.util.string.StringBuilder
-
-
-private fun combinePathStr(path: pointer<ArrayList>) -> pointer<StringBuilder>
-{
-    val res: pointer<StringBuilder> = new StringBuilder()
-    var hasPart: bool = false
-
-    if path != null:
-    {
-        for (var i: int = 0; i < path.length; i++):
-        {
-            val slot: pointer<pointer<char>> =
-                path.get(i) as pointer<pointer<char>>
-
-            if slot == null || slot.deref == null:
-                continue
-
-            if hasPart:
-                res.append('.')
-
-            res.append(slot.deref)
-            hasPart = true
-        }
-    }
-
-    return res
-}
 
 
 private fun getImportPath(
@@ -78,7 +52,7 @@ private fun packageNotFundError(
 ) -> pointer<Diagnostic>
 {
     val message: pointer<StringBuilder> = new StringBuilder(Diagnostic.PACKAGE_NOT_DEFINED_MSG)
-    val pathStr: pointer<StringBuilder> = combinePathStr(path)
+    val pathStr: pointer<StringBuilder> = ParserUtil.qnameToString(path)
     message.append(pathStr)
 
     val locations: pointer<ArrayList> =
@@ -170,7 +144,8 @@ private fun checkNamespaceImport(
                 fullPath))
         elif nodes.length > 1:
         {
-            val path: pointer<StringBuilder> = combinePathStr(fullPath)
+            val path: pointer<StringBuilder> =
+                ParserUtil.qnameToString(fullPath)
             diagnostics.push(conflictImportPathError(
                 path.getText(),
                 namespaceImport,

@@ -28,6 +28,7 @@ import xlang.Diagnostic
 import xlang.compiler.setting.CompilerSettings
 import xlang.compiler.setting.SystemBits
 import xlang.lexer.Token
+import xlang.parser.ParserUtil
 import xlang.util.ArrayList
 import xlang.util.string.String
 import xlang.util.string.StringBuilder
@@ -301,24 +302,24 @@ struct Type
     static fun normalTypeFunction(host: pointer<*>) -> pointer<char>
     {
         val type: pointer<NormalType> = host as pointer<NormalType>
-        val packageName: pointer<char> = type.getPackageNameText()
-        val typeName: pointer<char> = type.getTypeName()
+        val qname: pointer<ArrayList> = type.getQName()
+        val typeName: pointer<char> = ParserUtil.qnameToString(qname).getText()
 
-        return if String.streq(packageName, "xlang.primary") && String.streq(typeName, "bool"):
+        return if String.streq(typeName, "xlang.primary.bool"):
             "toBool"
-        elif String.streq(packageName, "xlang.primary") && String.streq(typeName, "char"):
+        elif String.streq(typeName, "xlang.primary.char"):
             "toChar"
-        elif String.streq(packageName, "xlang.primary") && String.streq(typeName, "byte"):
+        elif String.streq(typeName, "xlang.primary.byte"):
             "toByte"
-        elif String.streq(packageName, "xlang.primary") && String.streq(typeName, "short"):
+        elif String.streq(typeName, "xlang.primary.short"):
             "toShort"
-        elif String.streq(packageName, "xlang.primary") && String.streq(typeName, "int"):
+        elif String.streq(typeName, "xlang.primary.int"):
             "toInt"
-        elif String.streq(packageName, "xlang.primary") && String.streq(typeName, "long"):
+        elif String.streq(typeName, "xlang.primary.long"):
             "toLong"
-        elif String.streq(packageName, "xlang.primary") && String.streq(typeName, "float"):
+        elif String.streq(typeName, "xlang.primary.float"):
             "toFloat"
-        elif String.streq(packageName, "xlang.primary") && String.streq(typeName, "double"):
+        elif String.streq(typeName, "xlang.primary.double"):
             "toDouble"
         else: null
     }
@@ -446,16 +447,8 @@ struct Type
             return 0
 
         val normalType: pointer<NormalType> = this.host as pointer<NormalType>
-        val typeName: pointer<char> = normalType.getTypeName()
 
-        return if String.streq(typeName, "pointer"):
-            CompilerSettings.getInstance().getSystemBits() / SystemBits.BITS_PER_BYTE
-        elif String.streq(typeName, "void"): 0
-        elif String.streq(typeName, "bool") || String.streq(typeName, "byte"): 1
-        elif String.streq(typeName, "short"): 2
-        elif String.streq(typeName, "int") || String.streq(typeName, "float"): 4
-        elif String.streq(typeName, "char") || String.streq(typeName, "long") || String.streq(typeName, "double"): 8
-        else: normalType.getMemSize()
+        return normalType.getMemSize()
     }
 
 
@@ -475,18 +468,19 @@ struct Type
             return false
 
         val type: pointer<NormalType> = this.host as pointer<NormalType>
-        val typeName: pointer<char> = type.getTypeName()
+        val qname: pointer<ArrayList> = type.getQName()
+        val typeName: pointer<char> = ParserUtil.qnameToString(qname).getText()
 
-        return String.streq(typeName, "void") ||
-            String.streq(typeName, "bool") ||
-            String.streq(typeName, "char") ||
-            String.streq(typeName, "byte") ||
-            String.streq(typeName, "short") ||
-            String.streq(typeName, "int") ||
-            String.streq(typeName, "long") ||
-            String.streq(typeName, "float") ||
-            String.streq(typeName, "double") ||
-            String.streq(typeName, "pointer")
+        return String.streq(typeName, "xlang.primary.void") ||
+            String.streq(typeName, "xlang.primary.bool") ||
+            String.streq(typeName, "xlang.primary.char") ||
+            String.streq(typeName, "xlang.primary.byte") ||
+            String.streq(typeName, "xlang.primary.short") ||
+            String.streq(typeName, "xlang.primary.int") ||
+            String.streq(typeName, "xlang.primary.long") ||
+            String.streq(typeName, "xlang.primary.float") ||
+            String.streq(typeName, "xlang.primary.double") ||
+            String.streq(typeName, "xlang.primary.pointer")
     }
 
 
@@ -546,35 +540,6 @@ struct Type
             type.getAllTokens()
         }
         else: new ArrayList(sizeof(Token))
-
-
-    /**
-     * Resolves every unresolved named type contained by this type.
-     *
-     * Normal types resolve directly against the supplied imports. Function
-     * types recursively resolve their parameter and return types. Blob types do
-     * not contain named types and therefore require no resolution.
-     *
-     * @param imports           import declarations available to this type
-     *
-     * @return                  all resolution diagnostics; empty when resolution
-     *                          succeeds
-     */
-    fun resolve(imports: pointer<ArrayList>) -> pointer<ArrayList> =
-        if this.host == null:
-            new ArrayList(sizeof(Diagnostic))
-        elif this.kind == NORMAL_KIND:
-        {
-            val type: pointer<NormalType> = this.host as pointer<NormalType>
-            type.resolve(imports)
-        }
-        elif this.kind == FUNCTION_KIND:
-        {
-            val type: pointer<FunctionType> = this.host as pointer<FunctionType>
-            type.resolve(imports)
-        }
-        else:
-            new ArrayList(sizeof(Diagnostic))
 
 
     /**

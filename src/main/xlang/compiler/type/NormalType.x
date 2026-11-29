@@ -32,6 +32,7 @@ import xlang.compiler.parser.program.NamespaceImport
 import xlang.compiler.parser.program.QualifiedName
 import xlang.lexer.Token
 import xlang.lexer.TokenPosition
+import xlang.parser.ParserUtil
 import xlang.util.ArrayList
 import xlang.util.string.String
 import xlang.util.string.StringBuilder
@@ -105,44 +106,6 @@ struct NormalType
 
 
     /**
-     * Builds a dotted package-name string from package-name components.
-     *
-     * @param packageName       package-name components
-     *
-     * @return                  newly duplicated dotted package name, or null
-     */
-    private static fun packageNameToString(packageName: pointer<ArrayList>) -> pointer<char>
-    {
-        if packageName == null || packageName.length <= 0:
-            return null
-
-        val builder: pointer<StringBuilder> = new StringBuilder()
-
-        for (var i = 0; i < packageName.length; i++):
-        {
-            val slot: pointer<pointer<char>> = packageName.get(i) as pointer<pointer<char>>
-
-            if slot == null || slot.deref == null:
-                continue
-
-            if builder.length > 0:
-                builder.append('.')
-
-            builder.append(slot.deref)
-        }
-
-        if builder.length <= 0:
-            return null
-
-        val packageNameSpace: blob[(builder.length + 1) * sizeof(char)]
-        val packageNameText: pointer<char> = packageNameSpace as pointer<char>
-
-        builder.toString(packageNameText)
-        return String.strdup(packageNameText)
-    }
-
-
-    /**
      * Creates a resolved normal type using the specified package name,
      * type name, and memory size.
      *
@@ -194,7 +157,8 @@ struct NormalType
      *
      * @return                  a newly created unresolved {@code NormalType}
      */
-    static fun unresolved(qname: pointer<ArrayList>) -> pointer<NormalType> = new NormalType(qname)
+    static fun unresolved(qname: pointer<ArrayList>) -> pointer<NormalType> =
+        new NormalType(qname, false, 0)
 
 
     /**
@@ -329,34 +293,21 @@ struct NormalType
     static fun earlyStringType() -> pointer<NormalType> =
         NormalType.resolved("xlang.primary", "pointer", 8).addTypeArgument(Type.fromNormal(charType()))
 
+    /**
+     * Indicates whether this type has been resolved.
+     *
+     * True if the type has been successfully resolved;
+     * false otherwise.
+     */
+    private var isResolved: bool
 
     /**
-     * Stores the raw qualified name of this type before name resolution.
+     * Stores the fully qualified name of this type.
      *
-     * <p>The elements in this list represent the original qualified name
-     * supplied when the type was created. The name has not yet been separated
-     * or resolved into its final {@code packageName} and {@code typeName}
-     * components.</p>
-     *
-     * <p>This value is retained until the type information can be resolved
-     * during a later parsing or semantic analysis stage.</p>
+     * The name is represented as an ordered collection of path components,
+     * including the enclosing namespaces and the type name.
      */
-    private val rawQName: pointer<ArrayList>
-
-    /**
-     * Points to the null-terminated simple type name.
-     *
-     * Examples include `int`, `Token` and `ArrayList`.
-     */
-    private val typeName: pointer<char>
-
-    /**
-     * Stores package-name components.
-     *
-     * Each element stores one pointer<char> component. A null package list means
-     * the package is unresolved; an empty list is a resolved empty package.
-     */
-    private var packageName: pointer<ArrayList>
+    private var qualifiedName: pointer<ArrayList>
 
     /**
      * Stores nested type arguments.
@@ -402,14 +353,17 @@ struct NormalType
      *
      * @param qname the raw qualified name associated with this type
      */
-    private constructor(qname: pointer<ArrayList>)
+    private constructor(
+        qname: pointer<ArrayList>,
+        resolved: bool,
+        memSize: int
+    )
     {
-        this.rawQName = qname
-        this.typeName = null
-        this.packageName = null
+        this.isResolved = resolved
+        this.qualifiedName = qname
         this.typeArguments = new ArrayList(sizeof(Type))
         this.tokens = new ArrayList(sizeof(Token))
-        this.memSize = 0
+        this.memSize = memSize
         this.length = 0
     }
 
@@ -426,9 +380,9 @@ struct NormalType
      */
     private constructor(packageName: pointer<ArrayList>, typeName: pointer<char>, memSize: int)
     {
-        this.rawQName = null
-        this.typeName = typeName
-        this.packageName = packageName
+        this.isResolved = true
+        this.qualifiedName = packageName.clone()
+        this.qualifiedName.push(typeName.ref)
         this.typeArguments = new ArrayList(sizeof(Type))
         this.tokens = new ArrayList(sizeof(Token))
         this.memSize = memSize
@@ -450,7 +404,7 @@ struct NormalType
      * @return              {@code true} if both name resolution and memory size resolution
      *                       have been completed; {@code false} otherwise
      */
-    fun isResolved() -> bool = this.rawQName == null && this.memSize >= 0
+    fun isResolved() -> bool = this.isResolved
 
 
     /**
@@ -498,14 +452,6 @@ struct NormalType
 
 
     /**
-     * Returns a clone of the simple type name.
-     *
-     * @return                  copied null-terminated simple type name
-     */
-    fun getTypeName() -> pointer<char> = String.strdup(this.typeName)
-
-
-    /**
      * Returns the raw qualified name retained for type binding.
      *
      * <p>The returned list is a clone, so callers may inspect or modify it
@@ -514,31 +460,7 @@ struct NormalType
      *
      * @return                  cloned unresolved qualified-name components
      */
-    fun getQName() -> pointer<ArrayList> =
-        if this.rawQName == null:
-            new ArrayList(sizeof(pointer<char>))
-        else:
-            this.rawQName.clone()
-
-
-    /**
-     * Returns a clone of the package-name components.
-     *
-     * @return                  copied package-name component list
-     */
-    fun getPackageName() -> pointer<ArrayList> =
-        if this.packageName == null:
-            new ArrayList(sizeof(pointer<char>))
-        else:
-            this.packageName.clone()
-
-
-    /**
-     * Returns a dotted package-name string.
-     *
-     * @return                  copied null-terminated package name, or null when absent
-     */
-    fun getPackageNameText() -> pointer<char> = NormalType.packageNameToString(this.packageName)
+    fun getQName() -> pointer<ArrayList> = this.qualifiedName
 
 
     /**
@@ -603,80 +525,7 @@ struct NormalType
 
         return typeArgument.clone()
     }
-
-
-    /**
-     * Replaces this type's package-name components.
-     *
-     * <p>The package collection is expected to store {@code pointer<char>}
-     * slots, one for each package-name component. The list storage is cloned,
-     * but the contained string pointers are shared.
-     *
-     * <p>A null package list is replaced by an empty list. The type name and
-     * type arguments are left unchanged.
-     *
-     * @param packageParts      package-name components, such as
-     *                          {@code ["xlang", "util"]}
-     *
-     * @return                  this NormalType instance
-     */
-    fun setPackageName(packageParts: pointer<ArrayList>) -> pointer<NormalType>
-    {
-        this.packageName = if packageParts == null:
-                new ArrayList(sizeof(pointer<char>))
-            else:
-                packageParts.clone()
-
-        return this
-    }
-
-
-    /**
-     * Determines whether this type can be resolved by the specified import declaration.
-     *
-     * The declaration must contain a non-wildcard namespace import with a valid
-     * qualified name. Selective imports are rejected. The last component of the
-     * imported path is treated as the imported type name. If the component represents
-     * a nested type, only its final simple name is compared with the current unresolved
-     * type name.
-     *
-     * When the imported type matches this type, this method resolves the type in place.
-     * The package name is set to all path components preceding the imported type, while
-     * {@code typeName} is replaced with the complete imported type name, including any
-     * enclosing-type qualification contained in the final path component.
-     *
-     * Wildcard imports, malformed imports, empty qualified names, and imports whose
-     * simple type name does not match this type are rejected without modifying the type.
-     *
-     * @param importDecl        import declaration to test against this type
-     *
-     * @return {@code true}     if the import resolves this type; {@code false} otherwise
-     */
-    fun canResolve(importDecl: pointer<ImportDeclaration>) -> bool
-    {
-        return true
-    }
-
-
-    /**
-     * Resolves this type against the available import declarations.
-     *
-     * Duplicate imports of the same qualified name are treated as one match.
-     * Distinct qualified names that resolve the same unresolved type produce an
-     * ambiguous-import diagnostic. This operation can currently produce at most
-     * one diagnostic, but returns a list so callers can combine it with errors
-     * from compound types.
-     *
-     * @param imports           import declarations available to this type
-     *
-     * @return                  an empty diagnostic list on success, or a list
-     *                          containing the ambiguous-import diagnostic
-     */
-    fun resolve(imports: pointer<ArrayList>) -> pointer<ArrayList>
-    {
-        return new ArrayList(sizeof(Diagnostic))
-    }
-
+    
 
     /**
      * Generates the mangled representation of this pointer type.
@@ -724,40 +573,6 @@ struct NormalType
         result.append(TYPES_START)
         result.append(innerMangling)
         result.append(TYPES_END)
-        return result
-    }
-
-
-    /**
-     * Builds the package portion of this type's mangled name.
-     *
-     * <p>Package components are joined with {@link #PACKAGE_SPLITER}. A type
-     * without a package produces an empty builder.</p>
-     *
-     * @return                  the package mangling, or an empty builder when
-     *                          no package is available
-     */
-    private fun constructPackageMangling() -> pointer<StringBuilder>
-    {
-        val result: pointer<StringBuilder> = new StringBuilder()
-
-        if this.packageName == null:
-            return result
-
-        for (var i: int = 0; i < this.packageName.length; i++):
-        {
-            val slot: pointer<pointer<char>> =
-                this.packageName.get(i) as pointer<pointer<char>>
-
-            if slot == null || slot.deref == null:
-                continue
-
-            if result.length > 0:
-                result.append(PACKAGE_SPLITER)
-
-            result.append(slot.deref)
-        }
-
         return result
     }
 
@@ -834,19 +649,15 @@ struct NormalType
      */
     private fun getClassMangling() -> pointer<StringBuilder>
     {
-        if !this.isResolved() || this.typeName == null:
+        if !this.isResolved():
             return null
 
-        val result: pointer<StringBuilder> = this.constructPackageMangling()
+        val result: pointer<StringBuilder> = this.toString()
         val genericMangling: pointer<StringBuilder> = this.constructGenericMangling()
 
-        if genericMangling == null:
+        if result.length <= 0 || genericMangling == null:
             return null
 
-        if result.length > 0:
-            result.append(PACKAGE_SPLITER)
-
-        result.append(this.typeName)
         result.append(genericMangling)
         return result
     }
@@ -879,27 +690,28 @@ struct NormalType
      */
     fun getMangling() -> pointer<StringBuilder>
     {
-        val packageName: pointer<char> = this.getPackageNameText()
+        val qualifiedName: pointer<StringBuilder> = this.toString()
+        val qualifiedNameText: pointer<char> = qualifiedName.getText()
 
-        return if String.streq(packageName, "xlang.primary") && String.streq(this.typeName, "void"):
+        return if String.streq(qualifiedNameText, "xlang.primary.void"):
             new StringBuilder(VOID_MANGLING)
-        elif String.streq(packageName, "xlang.primary") && String.streq(this.typeName, "bool"):
+        elif String.streq(qualifiedNameText, "xlang.primary.bool"):
             new StringBuilder(BOOL_MANGLING)
-        elif String.streq(packageName, "xlang.primary") && String.streq(this.typeName, "byte"):
+        elif String.streq(qualifiedNameText, "xlang.primary.byte"):
             new StringBuilder(BYTE_MANGLING)
-        elif String.streq(packageName, "xlang.primary") && String.streq(this.typeName, "short"):
+        elif String.streq(qualifiedNameText, "xlang.primary.short"):
             new StringBuilder(SHORT_MANGLING)
-        elif String.streq(packageName, "xlang.primary") && String.streq(this.typeName, "char"):
+        elif String.streq(qualifiedNameText, "xlang.primary.char"):
             new StringBuilder(CHAR_MANGLING)
-        elif String.streq(packageName, "xlang.primary") && String.streq(this.typeName, "int"):
+        elif String.streq(qualifiedNameText, "xlang.primary.int"):
             new StringBuilder(INT_MANGLING)
-        elif String.streq(packageName, "xlang.primary") && String.streq(this.typeName, "long"):
+        elif String.streq(qualifiedNameText, "xlang.primary.long"):
             new StringBuilder(LONG_MANGLING)
-        elif String.streq(packageName, "xlang.primary") && String.streq(this.typeName, "float"):
+        elif String.streq(qualifiedNameText, "xlang.primary.float"):
             new StringBuilder(FLOAT_MANGLING)
-        elif String.streq(packageName, "xlang.primary") && String.streq(this.typeName, "double"):
+        elif String.streq(qualifiedNameText, "xlang.primary.double"):
             new StringBuilder(DOUBLE_MANGLING)
-        elif String.streq(packageName, "xlang.primary") && String.streq(this.typeName, "pointer"):
+        elif String.streq(qualifiedNameText, "xlang.primary.pointer"):
             this.pointerMangling()
         else:
             this.getClassMangling()
@@ -927,10 +739,9 @@ struct NormalType
         if !this.isResolved() || !other.isResolved():
             return false
 
-        if !String.streq(this.typeName, other.typeName):
-            return false
-
-        return String.stringListEq(this.packageName, other.packageName)
+        return String.stringListEq(
+            this.qualifiedName,
+            other.qualifiedName)
     }
 
 
@@ -946,19 +757,7 @@ struct NormalType
      *
      * @return                  string builder containing the textual type representation
      */
-    fun toString() -> pointer<StringBuilder>
-    {
-        val sb: pointer<StringBuilder> = new StringBuilder(this.typeName)
-        val packageName: pointer<char> = this.getPackageNameText()
-
-        if packageName != null:
-        {
-            sb.append('.')
-            sb.append(packageName)
-        }
-
-        return sb
-    }
+    fun toString() -> pointer<StringBuilder> = ParserUtil.qnameToString(this.qualifiedName)
 
 
     /**
@@ -971,10 +770,10 @@ struct NormalType
      */
     fun clone() -> pointer<NormalType>
     {
-        val result: pointer<NormalType> = if this.rawQName == null:
-                new NormalType(this.packageName, this.typeName, this.memSize)
-            else:
-                new NormalType(this.rawQName.clone())
+        val result: pointer<NormalType> = new NormalType(
+            this.qualifiedName.clone(),
+            this.isResolved,
+            this.memSize)
 
         for (var i: int = 0; i < this.tokens.length; i++):
         {

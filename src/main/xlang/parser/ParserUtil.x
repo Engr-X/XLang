@@ -34,6 +34,7 @@ import xlang.lexer.TokenList
 import xlang.lexer.TokenPosition
 import xlang.util.ArrayList
 import xlang.util.LinkedListNode
+import xlang.util.string.StringBuilder
 
 /**
  * Shared parser utilities.
@@ -497,5 +498,40 @@ fun internalErrorParseResult(
         Diagnostic.CANNOT_PARSE,
         new ArrayList(sizeof(SourceLocation)),
         Diagnostic.CANNOT_PARSE_MSG))
+    return result
+}
+
+
+/**
+ * Converts qualified-name components into their dotted representation.
+ *
+ * <p>The input list stores {@code pointer<char>} components in source order.
+ * Null components are ignored, and a dot is inserted only between valid
+ * components. A null or empty list produces an empty builder.</p>
+ *
+ * @param qname             qualified-name components
+ * @return                  newly allocated dotted qualified name
+ */
+fun qnameToString(qname: pointer<ArrayList>) -> pointer<StringBuilder>
+{
+    val result: pointer<StringBuilder> = new StringBuilder()
+
+    if qname == null:
+        return result
+
+    for (var i: int = 0; i < qname.length; i++):
+    {
+        val slot: pointer<pointer<char>> =
+            qname.get(i) as pointer<pointer<char>>
+
+        if slot == null || slot.deref == null:
+            continue
+
+        if result.length > 0:
+            result.append('.')
+
+        result.append(slot.deref)
+    }
+
     return result
 }

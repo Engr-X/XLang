@@ -34,6 +34,7 @@ import xlang.lexer.TokenList
 import xlang.parser.Parser
 import xlang.util.ArrayList
 import xlang.util.string.String
+import xlang.util.string.StringBuilder
 import xlang.test.TestCase
 import xlang.test.TestGroup
 import xlang.test.TestUnion
@@ -168,7 +169,13 @@ private fun checkPrimaryType(input: pointer<char>, memSize: int) -> int
     if !normalType.isResolved():
         return 4
 
-    if !String.streq(normalType.getTypeName(), input):
+    val expectedName: pointer<StringBuilder> =
+        new StringBuilder("xlang.primary.")
+    expectedName.append(input)
+
+    if !String.streq(
+        normalType.toString().getText(),
+        expectedName.getText()):
         return 5
 
     if normalType.getMemSize() != memSize:
@@ -241,10 +248,12 @@ private fun unresolvedIdentifierTypeTest() -> int
     if normalType.isResolved():
         return 3
 
-    if normalType.getPackageNameText() != null:
+    val qname: pointer<ArrayList> = normalType.getQName()
+
+    if qname == null || qname.length != 1:
         return 4
 
-    if normalType.getTypeName() != null:
+    if !String.streq(normalType.toString().getText(), "ArrayList"):
         return 5
 
     if normalType.getMemSize() != 0:
