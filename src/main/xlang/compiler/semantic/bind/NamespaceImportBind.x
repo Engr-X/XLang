@@ -143,12 +143,14 @@ private fun conflictImportPathError(
 
 private fun checkNamespaceImport(
     file: pointer<char>,
+    declaration: pointer<ImportDeclaration>,
     namespaceImport: pointer<NamespaceImport>,
     packageTree: pointer<PackageTree>,
     diagnostics: pointer<Diagnostics>
 )
 {
-    if namespaceImport == null || packageTree == null || diagnostics == null:
+    if declaration == null || namespaceImport == null ||
+        packageTree == null || diagnostics == null:
         return
 
     val fullPath: pointer<ArrayList> = getImportPath(namespaceImport)
@@ -198,9 +200,17 @@ private fun checkNamespaceImport(
         val node: pointer<PackageNode> =
             nodes.get(i) as pointer<PackageNode>
 
-        if node != null && (node.isProgram() || node.isSubProgram() ||
-            node.isImportedProgram() || node.isSubImportedProgram()):
+        if node != null && (node.isProgram() || node.isSubProgram()):
         {
+            declaration.setProgramTarget(node.getProgram())
+            found = true
+            break
+        }
+
+        if node != null &&
+            (node.isImportedProgram() || node.isSubImportedProgram()):
+        {
+            declaration.setImportTarget(node.getImportAPI())
             found = true
             break
         }
@@ -237,8 +247,7 @@ private fun checkNamespaceImport(
         val declaration: pointer<ImportDeclaration> =
             imports.get(i) as pointer<ImportDeclaration>
 
-        if declaration == null ||
-            declaration.getKind() != ImportDeclaration.NAMESPACE_TYPE:
+        if declaration == null || declaration.isSelectiveImport():
             continue
 
         val namespaceImport: pointer<NamespaceImport> =
@@ -246,6 +255,7 @@ private fun checkNamespaceImport(
 
         checkNamespaceImport(
             null,
+            declaration,
             namespaceImport,
             packageTree,
             diagnostics)
@@ -274,8 +284,7 @@ private fun expandNamespaceImport(
         val declaration: pointer<ImportDeclaration> =
             imports.get(i) as pointer<ImportDeclaration>
 
-        if declaration == null ||
-            declaration.getKind() != ImportDeclaration.NAMESPACE_TYPE:
+        if declaration == null || declaration.isSelectiveImport():
             continue
 
         val namespaceImport: pointer<NamespaceImport> =
@@ -324,8 +333,16 @@ private fun expandNamespaceImport(
                 Tokenizer.TK_IDENTIFIER,
                 TokenPosition.autoGenPos(),
                 name))
-            imports.push(ImportDeclaration.fromNamespace(
-                NamespaceImport.fromSingle(expandedName)))
+            val expandedDeclaration: pointer<ImportDeclaration> =
+                ImportDeclaration.fromNamespace(
+                    NamespaceImport.fromSingle(expandedName))
+
+            if child.isProgram() || child.isSubProgram():
+                expandedDeclaration.setProgramTarget(child.getProgram())
+            else:
+                expandedDeclaration.setImportTarget(child.getImportAPI())
+
+            imports.push(expandedDeclaration)
         }
 
         imports.removeAt(i)

@@ -22,6 +22,8 @@
 
 package xlang.compiler.parser.program
 
+import xlang.compiler.ImportAPI
+import xlang.compiler.semantic.NormalizedProgram
 import xlang.lexer.Token
 import xlang.util.ArrayList
 import xlang.util.string.StringBuilder
@@ -47,13 +49,19 @@ import xlang.util.string.StringBuilder
  */
 struct ImportDeclaration
 {
+    // Identifies the compilation target for a normalized program.
+    private static val NORMALIZED_PROGRAM_TARGET: int = 1
+
+    // Identifies the compilation target for an imported API.
+    private static val IMPORT_API_TARGET: int = 2
+
     /**
      * Identifies an import declaration backed by a {@code NamespaceImport}.
      *
      * <p>When an import has this kind, {@code host} is expected to reference a
      * {@code NamespaceImport} instance.
      */
-    static val NAMESPACE_TYPE: int = 1
+    private static val NAMESPACE_TYPE: int = 1
 
     /**
      * Identifies an import declaration backed by {@code SelectiveImports}.
@@ -61,7 +69,7 @@ struct ImportDeclaration
      * <p>When an import has this kind, {@code host} is expected to reference a
      * {@code SelectiveImports} instance.
      */
-    static val SELECTIVE_TYPE: int = 2
+    private static val SELECTIVE_TYPE: int = 2
 
 
     /**
@@ -127,6 +135,23 @@ struct ImportDeclaration
      */
     private var host: pointer<*>
 
+    /**
+     * Stores the kind identifier of the currently bound target.
+     *
+     * This value determines how boundTarget should be interpreted.
+     */
+    private var boundTargetKind: int
+
+    /**
+     * Stores a pointer to the currently bound target.
+     *
+     * The concrete type of this pointer is determined by boundTargetKind.
+     *
+     * @note                    The target is stored by reference without
+     *                          being copied or cloned.
+     */
+    private var boundTarget: pointer<*>
+
 
     /**
      * Creates an import declaration using the specified kind and host object.
@@ -146,6 +171,8 @@ struct ImportDeclaration
     {
         this.kind = kind
         this.host = host
+        this.boundTargetKind = 0
+        this.boundTarget = null
     }
 
 
@@ -162,6 +189,24 @@ struct ImportDeclaration
      * @return				    the kind identifier of this import declaration
      */
     fun getKind() -> int = this.kind
+
+
+    /**
+     * Checks whether this import declaration represents a namespace import.
+     *
+     * @return                  true if the import kind is NAMESPACE_TYPE;
+     *                          false otherwise.
+     */
+    fun isNamespaceImport() -> bool = this.kind == NAMESPACE_TYPE
+
+
+    /**
+     * Checks whether this import declaration represents a selective import.
+     *
+     * @return                  true if the import kind is SELECTIVE_TYPE;
+     *                          false otherwise.
+     */
+    fun isSelectiveImport() -> bool = this.kind == SELECTIVE_TYPE
 
 
     /**
@@ -252,4 +297,75 @@ struct ImportDeclaration
         }
         else:
             new StringBuilder()
+
+
+    /**
+     * Binds a target to this import declaration.
+     *
+     * The target kind and pointer are stored directly, replacing
+     * any previously bound target.
+     *
+     * @param kind              the kind identifier of the target.
+     * @param target            the target instance to bind.
+     *
+     * @return                  this ImportDeclaration instance for method chaining.
+     *
+     * @note                    The target is stored by reference without
+     *                          being copied or cloned.
+     */
+    private inline fun setBoundTarget(kind: int, target: pointer<*>) -> pointer<ImportDeclaration>
+    {
+        this.boundTargetKind = kind
+        this.boundTarget = target
+        return this
+    }
+
+
+    /**
+     * Binds a normalized program as the target of this import declaration.
+     *
+     * The target kind is set to NORMALIZED_PROGRAM_TARGET.
+     *
+     * @param program           the normalized program to bind.
+     *
+     * @return                  this ImportDeclaration instance for method chaining.
+     */
+    fun setProgramTarget(program: pointer<NormalizedProgram>) -> pointer<ImportDeclaration> =
+        this.setBoundTarget(NORMALIZED_PROGRAM_TARGET, program)
+
+
+    /**
+     * Binds an imported API as the target of this import declaration.
+     *
+     * The target kind is set to IMPORT_API_TARGET.
+     *
+     * @param importAPI         the imported API to bind.
+     *
+     * @return                  this ImportDeclaration instance for method chaining.
+     */
+    fun setImportTarget(importAPI: pointer<ImportAPI>) -> pointer<ImportDeclaration> =
+        this.setBoundTarget(IMPORT_API_TARGET, importAPI)
+
+
+    /**
+     * Retrieves the kind identifier of the currently bound target.
+     *
+     * @return                  the kind identifier of the bound target.
+     */
+    fun getBoundTargetKind() -> int = this.boundTargetKind
+
+
+    /**
+     * Retrieves the currently bound target.
+     *
+     * The concrete type of the returned pointer is determined
+     * by the bound target kind.
+     *
+     * @return                  a pointer to the currently bound target,
+     *                          or null if no target is bound.
+     *
+     * @note                    The target is returned directly without
+     *                          being copied or cloned.
+     */
+    fun getBoundTarget() -> pointer<*> = this.boundTarget
 }

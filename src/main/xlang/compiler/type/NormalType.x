@@ -506,6 +506,22 @@ struct NormalType
 
 
     /**
+     * Returns the raw qualified name retained for type binding.
+     *
+     * <p>The returned list is a clone, so callers may inspect or modify it
+     * without changing this type. A resolved type no longer owns a raw
+     * qualified name and therefore returns an empty list.</p>
+     *
+     * @return                  cloned unresolved qualified-name components
+     */
+    fun getQName() -> pointer<ArrayList> =
+        if this.rawQName == null:
+            new ArrayList(sizeof(pointer<char>))
+        else:
+            this.rawQName.clone()
+
+
+    /**
      * Returns a clone of the package-name components.
      *
      * @return                  copied package-name component list

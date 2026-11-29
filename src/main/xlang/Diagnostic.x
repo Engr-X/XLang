@@ -243,6 +243,9 @@ struct Diagnostic
 
     // Diagnostic code for a package whose qualified name conflicts with a type.
     static val PACKAGE_NAME_CONFLICTS_WITH_TYPE: int = 23
+
+    // Diagnostic code for a type that cannot be resolved.
+    static val CANNOT_RESOLVE_TYPE: int = 24
     
 
     // Message for an invalid token.
@@ -316,6 +319,9 @@ struct Diagnostic
     // Message prefix for a package whose qualified name conflicts with a type.
     static val PACKAGE_NAME_CONFLICTS_WITH_TYPE_MSG: pointer<char> =
         "conflicts with a type of the same qualified name: "
+
+    // Message prefix for a type that cannot be resolved.
+    static val CANNOT_RESOLVE_TYPE_MSG: pointer<char> = "cannot resolve type: "
 
 
     /**
