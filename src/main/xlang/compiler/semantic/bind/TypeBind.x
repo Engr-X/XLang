@@ -12,6 +12,7 @@ import xlang.compiler.semantic.NormalizedProgram
 import xlang.compiler.semantic.structure.PackageNode
 import xlang.compiler.semantic.structure.PackageTree
 import xlang.compiler.semantic.util.BoundTargetUtil
+import xlang.compiler.type.FunctionType
 import xlang.compiler.type.NormalType
 import xlang.compiler.type.Type
 import xlang.lexer.Token
@@ -334,30 +335,102 @@ private fun normalTypeBindIt(
 
     for (var i: int = 0; i < unsolvedType.length; i++):
     {
-        val typeArgument: pointer<Type> =
-            unsolvedType.getTypeArgumentRef(i)
+        val typeArgument: pointer<Type> = unsolvedType.getTypeArgumentRef(i)
 
-        if typeArgument == null || typeArgument.getKind() != Type.NORMAL_KIND:
-            continue
-
-        val normalType: pointer<NormalType> =
-            typeArgument.getHost() as pointer<NormalType>
-
-        if normalType == null:
-        {
-            success = false
-            continue
-        }
-
-        val resolvedArgument: pointer<NormalType> = normalTypeBindIt(
-            normalType,
+        val resolvedArgument: pointer<Type> = typeBind(
+            typeArgument,
             currentProgram,
             packageTree,
-            diagnostics)
+            diagnostics
+        )
 
         if resolvedArgument == null:
             success = false
     }
 
     return if success: unsolvedType else: null
+}
+
+
+private fun functionTypeBind(
+    unsolvedType: pointer<FunctionType>,
+    currentProgram: pointer<NormalizedProgram>,
+    packageTree: pointer<PackageTree>,
+    diagnostics: pointer<Diagnostics>
+) -> pointer<FunctionType>
+{
+    if unsolvedType == null:
+        return null
+
+    var success: bool = true
+    val parameterTypes: pointer<ArrayList> =
+        unsolvedType.getParameterTypes()
+
+    for (var i: int = 0; i < parameterTypes.length; i++):
+    {
+        val parameterType: pointer<Type> = parameterTypes.get(i) as pointer<Type>
+
+        if typeBind(
+            parameterType,
+            currentProgram,
+            packageTree,
+            diagnostics) == null:
+            success = false
+    }
+
+    val returnType: pointer<Type> = unsolvedType.getReturnType()
+
+    if typeBind(
+        returnType,
+        currentProgram,
+        packageTree,
+        diagnostics) == null:
+        success = false
+
+    return if success: unsolvedType else: null
+}
+
+
+private fun typeBind(
+    unsolvedType: pointer<Type>,
+    currentProgram: pointer<NormalizedProgram>,
+    packageTree: pointer<PackageTree>,
+    diagnostics: pointer<Diagnostics>
+) -> pointer<Type>
+{
+    if unsolvedType == null:
+        return null
+
+    if unsolvedType.getKind() == Type.NORMAL_KIND:
+    {
+        val normalType: pointer<NormalType> = unsolvedType.getHost() as pointer<NormalType>
+
+        if normalType == null || normalTypeBindIt(
+            normalType,
+            currentProgram,
+            packageTree,
+            diagnostics) == null:
+            return null
+
+        return unsolvedType
+    }
+
+    if unsolvedType.getKind() == Type.FUNCTION_KIND:
+    {
+        val functionType: pointer<FunctionType> = unsolvedType.getHost() as pointer<FunctionType>
+
+        if functionType == null || functionTypeBind(
+            functionType,
+            currentProgram,
+            packageTree,
+            diagnostics) == null:
+            return null
+
+        return unsolvedType
+    }
+
+    return if unsolvedType.getKind() == Type.BLOB_KIND:
+            unsolvedType
+        else:
+            null
 }
