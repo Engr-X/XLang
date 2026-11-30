@@ -50,10 +50,10 @@ import xlang.util.string.StringBuilder
 struct ImportDeclaration
 {
     // Identifies the compilation target for a normalized program.
-    private static val NORMALIZED_PROGRAM_TARGET: int = 1
+    static val NORMALIZED_PROGRAM_TARGET: int = 1
 
     // Identifies the compilation target for an imported API.
-    private static val IMPORT_API_TARGET: int = 2
+    static val IMPORT_API_TARGET: int = 2
 
     /**
      * Identifies an import declaration backed by a {@code NamespaceImport}.

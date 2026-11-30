@@ -17,7 +17,7 @@ from codegen.util import (
     gen_imports as genImports,
     gen_package as genPackage,
     get_class_name as getClassName,
-    get_package_name as getPackageName,
+    get_package_name as getPackage,
     read_json,
     write_text,
 )
@@ -434,7 +434,7 @@ def genRulesFun(
 def codegen(rules: JsonObject, dest: Path) -> str:
     ensure_type(rules, TOKENIZER_RULES_TYPE, "tokenizer config")
 
-    package_name = getPackageName(rules)
+    package_name = getPackage(rules)
     class_name = getClassName(rules, dest)
     imports = getImports(rules)
     defs = getDefs(rules)

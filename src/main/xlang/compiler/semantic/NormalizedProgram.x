@@ -29,6 +29,7 @@ import xlang.compiler.parser.program.MemberRegistry
 import xlang.compiler.parser.program.PackageDeclaration
 import xlang.compiler.parser.program.PreprocessSetting
 import xlang.compiler.parser.program.Struct
+import xlang.compiler.semantic.structure.PackageNode
 import xlang.compiler.type.NormalType
 import xlang.compiler.type.Type
 import xlang.lexer.Token
@@ -328,6 +329,14 @@ struct NormalizedProgram
      */
     private var children: pointer<HashMap>
 
+    /**
+     * References the node representing this program in the package tree.
+     *
+     * <p>The reference remains null until this program is registered in a
+     * package tree.</p>
+     */
+    private var packageNode: pointer<PackageNode>
+
 
     /**
      * Creates a normalized program from the specified top-level program
@@ -401,6 +410,7 @@ struct NormalizedProgram
         this.constructorRegistry = new MemberRegistry(constructorMembers)
         this.children = null
         this.parrent = null
+        this.packageNode = null
     }
 
 
@@ -425,6 +435,29 @@ struct NormalizedProgram
      *                          top-level or detached
      */
     fun getParrent() -> pointer<NormalizedProgram> = this.parrent
+
+
+    /**
+     * Associates this program with its package-tree node.
+     *
+     * @param node              the corresponding package node, or null to clear
+     *                          the association
+     * @return                  this normalized program
+     */
+    fun setNode(node: pointer<PackageNode>) -> pointer<NormalizedProgram>
+    {
+        this.packageNode = node
+        return this
+    }
+
+
+    /**
+     * Returns the package-tree node representing this program.
+     *
+     * @return                  the corresponding package node, or null before
+     *                          package-tree registration
+     */
+    fun getNode() -> pointer<PackageNode> = this.packageNode
 
 
     /**
@@ -500,41 +533,6 @@ struct NormalizedProgram
 
 
     /**
-     * Builds and returns the fully qualified path of the current declaration.
-     *
-     * <p>The returned path is composed of the qualified package name, if a
-     * package declaration is present, followed by the name of the declaration
-     * body when the body has a valid name.</p>
-     *
-     * <p>If no package declaration exists, a new empty {@link ArrayList} is
-     * created and used as the base path. When the current body represents a
-     * struct, its struct name is appended to the end of the path.</p>
-     *
-     * <p>For example, a struct named {@code Example} declared inside the package
-     * {@code foo.bar} produces a path equivalent to:</p>
-     *
-     * <pre>
-     * ["foo", "bar", "Example"]
-     * </pre>
-     *
-     * @return                  a list containing the components of the fully qualified path;
-     *                          never {@code null}
-     */
-    fun getFullpath() -> pointer<ArrayList>
-    {
-        val result: pointer<ArrayList> = if this.packageName == null:
-                new ArrayList(sizeof(pointer<char>))
-            else:
-                this.packageName.clone()
-
-        if this.bodyName != null:
-            result.push(this.bodyName.ref)
-
-        return result
-    }
-
-
-    /**
      * Returns the name associated with the current declaration body.
      *
      * <p>Currently, only struct bodies provide a body name. The name is
@@ -564,12 +562,12 @@ struct NormalizedProgram
      *
      * @return                  a builder containing the mangled declaration name
      */
-    fun getFullPathName() -> pointer<StringBuilder>
+    fun getTypePathName() -> pointer<StringBuilder>
     {
         val result: pointer<StringBuilder> = if this.parrent == null:
                 new StringBuilder()
             else:
-                this.parrent.getFullPathName()
+                this.parrent.getTypePathName()
 
         if this.bodyName == null:
             return result
@@ -583,14 +581,34 @@ struct NormalizedProgram
 
 
     /**
-     * Returns normalized package-name components.
+     * Constructs the fully qualified name of this type.
+     *
+     * @return                  qualified-name components ending with the type path
      */
-    fun getPackageName() -> pointer<ArrayList> = this.packageName
+    fun getQualifiedTypeName() -> pointer<ArrayList>
+    {
+        val result: pointer<ArrayList> = if this.packageName == null:
+                new ArrayList(sizeof(pointer<char>))
+            else:
+                this.packageName.clone()
+
+        val typePath: pointer<StringBuilder> = this.getTypePathName()
+
+        if typePath.length > 0:
+        {
+            val test: pointer<char> = typePath.getText()
+            result.push(test.ref)
+        }
+
+        return result
+    }
 
 
-    /**
-     * Returns the normalized body type.
-     */
+    // Returns normalized package-name components.
+    fun getPackage() -> pointer<ArrayList> = this.packageName
+
+
+    // Returns the normalized body type.
     fun getBodyType() -> int = this.bodyType
 
 
@@ -686,7 +704,7 @@ struct NormalizedProgram
      *
      * <p>The original package declaration is not stored. This compatibility
      * accessor exists for the current normalizer code and should be replaced by
-     * direct {@link #getPackageName()} usage.</p>
+     * direct {@link #getPackage()} usage.</p>
      *
      * @return                  a new package declaration backed by a clone of
      *                          the normalized package-name component list
@@ -716,31 +734,4 @@ struct NormalizedProgram
      *                          import-declaration collection
      */
     fun getImports() -> pointer<ArrayList> = this.imports
-
-
-    /**
-     * Creates the type declaration represented by this normalized program.
-     *
-     * <p>The package components are preserved as an {@code ArrayList} of
-     * strings. Nested declaration names are flattened through
-     * {@link #getFullPathName()}, producing names such as {@code a$b$bc}.</p>
-     *
-     * @return                  the declared type, or null when the body is not
-     *                          a structure declaration
-     */
-    fun toTypeDecl() -> pointer<Type>
-    {
-        if this.bodyType != STRUCT_TYPE || this.host == null:
-            return null
-
-        val body: pointer<Struct> = this.host as pointer<Struct>
-        val fullPathName: pointer<StringBuilder> = this.getFullPathName()
-        val declaration: pointer<NormalType> =
-            NormalType.resolved(this.packageName, fullPathName.getText(), -1)
-
-        for (var i: int = 0; i < body.getTemplateCount(); i++):
-            declaration.addTypeArgument(body.getGenericType(i))
-
-        return Type.fromNormal(declaration)
-    }
 }

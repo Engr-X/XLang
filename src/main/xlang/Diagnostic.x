@@ -246,6 +246,9 @@ struct Diagnostic
 
     // Diagnostic code for a type that cannot be resolved.
     static val CANNOT_RESOLVE_TYPE: int = 24
+
+    // Diagnostic code for a class that is not visible from the current scope.
+    static val CLASS_IS_NOT_VISIBLE: int = 25
     
 
     // Message for an invalid token.
@@ -322,6 +325,9 @@ struct Diagnostic
 
     // Message prefix for a type that cannot be resolved.
     static val CANNOT_RESOLVE_TYPE_MSG: pointer<char> = "cannot resolve type: "
+
+    // Message prefix for a class that is not visible from the current scope.
+    static val CLASS_IS_NOT_VISIBLE_MSG: pointer<char> = "class is not visible: "
 
 
     /**

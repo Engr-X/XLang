@@ -45,6 +45,7 @@ struct PackageTree
 
     private var programs: pointer<ArrayList>
 
+
     constructor()
     {
         this.root = PackageNode.fromRoot()
@@ -107,9 +108,11 @@ struct PackageTree
             val subProgram: pointer<PackageNode> = hostProgram.addSubProgram(nProgram)
 
             if subProgram != null:
+            {
+                nProgram.setNode(subProgram)
                 this.registerSubPrograms(subProgram, nProgram.getChildren())
+            }
         }
-
     }
 
 
@@ -122,7 +125,7 @@ struct PackageTree
             return
 
         val packageNode: pointer<PackageNode> =
-            this.registerPackage(nProgram.getPackageName())
+            this.registerPackage(nProgram.getPackage())
 
         if packageNode == null || packageNode.hasProgram(nProgram.getOwnName()):
             return
@@ -130,7 +133,10 @@ struct PackageTree
         val programNode: pointer<PackageNode> = packageNode.addProgram(nProgram)
 
         if programNode != null:
+        {
+            nProgram.setNode(programNode)
             this.registerSubPrograms(programNode, nProgram.getChildren())
+        }
     }
 
 
@@ -154,7 +160,10 @@ struct PackageTree
                 hostImport.addSubImportedProgram(inner)
 
             if child != null:
+            {
+                inner.setNode(child)
                 this.registerSubImports(child, inner)
+            }
         }
     }
 
@@ -165,7 +174,7 @@ struct PackageTree
             return
 
         val packageNode: pointer<PackageNode> =
-            this.registerPackage(importAPI.getPackageName())
+            this.registerPackage(importAPI.getPackage())
 
         if packageNode == null || packageNode.hasImport(importAPI.getOwnName()):
             return
@@ -174,7 +183,10 @@ struct PackageTree
             packageNode.addImportedProgram(importAPI)
 
         if importNode != null:
+        {
+            importAPI.setNode(importNode)
             this.registerSubImports(importNode, importAPI)
+        }
     }
 
 
@@ -371,73 +383,12 @@ struct PackageTree
     }
 
 
-    private fun containProgram(root: pointer<PackageNode>, path: pointer<ArrayList>) -> bool
-    {
-        if root == null || path == null:
-            return false
-
-        if path.length <= 0:
-            return root.isProgram() || root.isSubProgram() ||
-                root.isImportedProgram() || root.isSubImportedProgram()
-
-        var current: pointer<PackageNode> = root
-
-        for (var i: int = 0; i < path.length; i++):
-        {
-            val slot: pointer<pointer<char>> =
-                path.get(i) as pointer<pointer<char>>
-
-            if slot == null || slot.deref == null:
-                return false
-
-            val name: pointer<char> = slot.deref
-            val count: int = current.childrenCount(name)
-
-            if count <= 0:
-                return false
-
-            if count > 1:
-            {
-                val remaining: pointer<ArrayList> =
-                    path.extract(i + 1, path.length)
-
-                if this.containProgram(current.getPackage(name), remaining) ||
-                    this.containProgram(current.getProgram(name), remaining) ||
-                    this.containProgram(current.getSubProgram(name), remaining) ||
-                    this.containProgram(current.getImport(name), remaining) ||
-                    this.containProgram(current.getSubImport(name), remaining):
-                    return true
-
-                return false
-            }
-
-            var next: pointer<PackageNode> = current.getPackage(name)
-
-            if next == null:
-                next = current.getProgram(name)
-
-            if next == null:
-                next = current.getSubProgram(name)
-
-            if next == null:
-                next = current.getImport(name)
-
-            if next == null:
-                next = current.getSubImport(name)
-
-            if next == null:
-                return false
-
-            current = next
-        }
-
-        return current.isProgram() || current.isSubProgram() ||
-            current.isImportedProgram() || current.isSubImportedProgram()
-    }
-
+    fun getProgram(path: pointer<ArrayList>) -> pointer<PackageNode> =
+        PackageNode.containProgram(this.root, path)
+  
 
     fun containProgram(path: pointer<ArrayList>) -> bool =
-        this.containProgram(this.root, path)
+        PackageNode.containProgram(this.root, path) != null
 
 
     fun containPackage(path: pointer<ArrayList>) -> bool

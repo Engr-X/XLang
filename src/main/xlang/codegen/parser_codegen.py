@@ -17,7 +17,7 @@ from codegen.util import (
     gen_imports as genImports,
     gen_package as genPackage,
     get_class_name as getClassName,
-    get_package_name as getPackageName,
+    get_package_name as getPackage,
     read_json,
     write_text,
 )
@@ -96,7 +96,7 @@ def mergeConfigs(configs: list[JsonObject]) -> JsonObject:
     first = configs[0]
     ensure_type(first, PARSER_RULES_TYPE, "parser config")
 
-    package_name = getPackageName(first)
+    package_name = getPackage(first)
     class_name = first.get("class", None)
     imports: list[object] = []
     constants: list[CodeBlock] = []
@@ -107,7 +107,7 @@ def mergeConfigs(configs: list[JsonObject]) -> JsonObject:
     for config in configs:
         ensure_type(config, PARSER_RULES_TYPE, "parser config")
 
-        current_package_name = getPackageName(config)
+        current_package_name = getPackage(config)
 
         if current_package_name and package_name and current_package_name != package_name:
             raise ValueError("parser config package values must match")
@@ -1712,7 +1712,7 @@ def codegen(config: JsonObject, dest: Path) -> str:
 
     sections = [
         genFileClass(getClassName(config, dest), 0),
-        genPackage(getPackageName(config), 0),
+        genPackage(getPackage(config), 0),
         genImports(getImports(config), 0),
         genConstants(getCodeBlocks(config, "constants"), 0),
         genOperationDecls(getRules(config), 0),

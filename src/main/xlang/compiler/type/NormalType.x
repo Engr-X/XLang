@@ -391,6 +391,38 @@ struct NormalType
 
 
     /**
+     * Replaces the qualified name and marks this type as resolved.
+     *
+     * @param qualifiedName     resolved qualified-name components
+     */
+    fun updateQName(qualifiedName: pointer<ArrayList>)
+    {
+        if qualifiedName != this.qualifiedName:
+        {
+            if this.qualifiedName == null:
+                this.qualifiedName =
+                    new ArrayList(sizeof(pointer<char>))
+            else:
+                this.qualifiedName.length = 0
+
+            if qualifiedName != null:
+            {
+                for (var i: int = 0; i < qualifiedName.length; i++):
+                {
+                    val name: pointer<pointer<char>> =
+                        qualifiedName.get(i) as pointer<pointer<char>>
+
+                    if name != null && name.deref != null:
+                        this.qualifiedName.push(name)
+                }
+            }
+        }
+
+        this.isResolved = true
+    }
+
+
+    /**
      * Checks whether this type has been fully resolved.
      *
      * <p>A type is considered fully resolved only when its raw qualified name
@@ -472,29 +504,46 @@ struct NormalType
 
 
     /**
-     * Collects source tokens owned by this NormalType and its nested type arguments.
+     * Returns the source tokens owned directly by this type layer.
+     *
+     * <p>Tokens owned by nested type arguments are excluded. Delimiters and
+     * separators belonging to the current generic layer remain included. The
+     * returned list can be modified without changing this type's collection.</p>
+     *
+     * @return                  tokens directly owned by this type layer
+     */
+    fun getOwnToken() -> pointer<ArrayList> = this.tokens.clone()
+
+
+    /**
+     * Collects source tokens owned by this NormalType and its direct normal-type arguments.
      *
      * This NormalType owns only the tokens for its own layer, such as the type name
-     * and delimiters like `<`, `,` and `>`. Nested type arguments recursively
-     * contribute their own tokens. The merged list is sorted by source position
-     * before it is returned.
+     * and delimiters like `<`, `,` and `>`. Each direct normal-type argument
+     * contributes only the tokens owned by its own layer. The merged list is
+     * sorted by source position before it is returned.
      *
      * @return                  all source tokens belonging to this NormalType tree
      */
     fun getAllTokens() -> pointer<ArrayList>
     {
-        val result: pointer<ArrayList> = new ArrayList(sizeof(Token))
-
-        result.pushAll(this.tokens)
+        val result: pointer<ArrayList> = this.getOwnToken()
 
         for (var i: int = 0; i < this.length; i++):
         {
-            val typeArgument: pointer<Type> = this.typeArguments.get(i) as pointer<Type>
+            val typeArgument: pointer<Type> =
+                this.typeArguments.get(i) as pointer<Type>
 
-            if typeArgument == null:
+            if typeArgument == null || typeArgument.getKind() != Type.NORMAL_KIND:
                 continue
 
-            val tokens: pointer<ArrayList> = typeArgument.getAllTokens()
+            val normalType: pointer<NormalType> =
+                typeArgument.getHost() as pointer<NormalType>
+            val tokens: pointer<ArrayList> =
+                if normalType == null:
+                    null
+                else:
+                    normalType.getOwnToken()
 
             if tokens != null:
                 result.pushAll(tokens)
@@ -525,6 +574,10 @@ struct NormalType
 
         return typeArgument.clone()
     }
+
+
+    fun getTypeArgumentRef(index: int) -> pointer<Type> =
+        this.typeArguments.get(index) as pointer<Type>
     
 
     /**

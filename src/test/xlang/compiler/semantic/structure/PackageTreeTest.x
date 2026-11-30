@@ -28,26 +28,26 @@ fun genTest() -> pointer<TestGroup>
 {
     val result: pointer<TestGroup> =
         new TestGroup("xlang.compiler.semantic.structure.PackageTree")
-    result.addTestUnion(new TestUnion(
-        TestCase.TYPE,
-        new TestCase("registerPrograms", registerProgramsTest),
-        null))
-    result.addTestUnion(new TestUnion(
-        TestCase.TYPE,
-        new TestCase("check", checkTest),
-        null))
-    result.addTestUnion(new TestUnion(
-        TestCase.TYPE,
-        new TestCase("packageNodeSlots", packageNodeSlotsTest),
-        null))
-    result.addTestUnion(new TestUnion(
-        TestCase.TYPE,
-        new TestCase("getNodesAtPath", getNodesAtPathTest),
-        null))
-    result.addTestUnion(new TestUnion(
-        TestCase.TYPE,
-        new TestCase("getChildren", getChildrenTest),
-        null))
+    val testCaseSpace: blob[sizeof(pointer<TestCase>) * 16]
+    val testCases: pointer<pointer<TestCase>> =
+        testCaseSpace as pointer<pointer<TestCase>>
+    val testCaseLength: int = 11
+
+    testCases[0] = new TestCase("getRoot", getRootTest)
+    testCases[1] = new TestCase("registerImports", registerImportsTest)
+    testCases[2] = new TestCase("registerPrograms", registerProgramsTest)
+    testCases[3] = new TestCase("register", registerTest)
+    testCases[4] = new TestCase("checkPackageTree", checkPackageTreeTest)
+    testCases[5] = new TestCase("getProgram", getProgramTest)
+    testCases[6] = new TestCase("containProgram", containProgramTest)
+    testCases[7] = new TestCase("containPackage", containPackageTest)
+    testCases[8] = new TestCase("getNodesAtPath", getNodesAtPathTest)
+    testCases[9] = new TestCase("packageNodeSlots", packageNodeSlotsTest)
+    testCases[10] = new TestCase("getChildren", getChildrenTest)
+
+    for (var i: int = 0; i < testCaseLength; i++):
+        result.addTestUnion(new TestUnion(TestCase.TYPE, testCases[i], null))
+
     return result
 }
 
@@ -103,6 +103,63 @@ private fun makePrograms() -> pointer<ArrayList>
     result.push(outer)
     result.push(sibling)
     return result
+}
+
+
+private fun getRootTest() -> int
+{
+    val tree: pointer<PackageTree> = new PackageTree()
+    val root: pointer<PackageNode> = tree.getRoot()
+
+    if root == null || root != tree.getRoot():
+        return 1
+
+    if !String.streq(root.getOwnName(), "<root>"):
+        return 2
+
+    val children: pointer<ArrayList> = root.getChildren()
+    return if children.length == 0: 0 else: 3
+}
+
+
+private fun registerImportsTest() -> int
+{
+    val packageDeclaration: pointer<PackageDeclaration> =
+        new QualifiedName("example").push("api").toPackageDecl()
+    val outer: pointer<ImportAPI> = new ImportAPI(
+        packageDeclaration.getQualifiedName(),
+        ImportAPI.STRUCT_TYPE,
+        "Outer")
+    val inner: pointer<ImportAPI> = new ImportAPI(
+        packageDeclaration.getQualifiedName(),
+        ImportAPI.STRUCT_TYPE,
+        "Outer$Inner")
+    outer.pushInner(inner)
+
+    val imports: pointer<Imports> = new Imports()
+    imports.push(outer)
+
+    val tree: pointer<PackageTree> = new PackageTree()
+    tree.registerImports(imports)
+
+    val example: pointer<PackageNode> = tree.getRoot().getPackage("example")
+    val api: pointer<PackageNode> =
+        if example == null: null else: example.getPackage("api")
+    val outerNode: pointer<PackageNode> =
+        if api == null: null else: api.getImport("Outer")
+
+    if outerNode == null || !outerNode.isImportedProgram():
+        return 1
+
+    if outer.getNode() != outerNode:
+        return 2
+
+    val innerNode: pointer<PackageNode> = outerNode.getSubImport("Inner")
+
+    if innerNode == null || !innerNode.isSubImportedProgram():
+        return 3
+
+    return if inner.getNode() == innerNode: 0 else: 4
 }
 
 
@@ -167,6 +224,153 @@ private fun registerProgramsTest() -> int
         return 10
 
     return 0
+}
+
+
+private fun registerTest() -> int
+{
+    val packageDeclaration: pointer<PackageDeclaration> =
+        new QualifiedName("example").push("combined").toPackageDecl()
+    val programs: pointer<ArrayList> = new ArrayList(sizeof(NormalizedProgram))
+    programs.push(makeProgram("SourceType", packageDeclaration))
+
+    val imports: pointer<Imports> = new Imports()
+    imports.push(new ImportAPI(
+        packageDeclaration.getQualifiedName(),
+        ImportAPI.STRUCT_TYPE,
+        "ImportedType"))
+
+    val tree: pointer<PackageTree> = new PackageTree()
+    tree.register(programs, imports)
+
+    val example: pointer<PackageNode> = tree.getRoot().getPackage("example")
+    val combined: pointer<PackageNode> =
+        if example == null: null else: example.getPackage("combined")
+
+    if combined == null || combined.getProgram("SourceType") == null:
+        return 1
+
+    return if combined.getImport("ImportedType") != null: 0 else: 2
+}
+
+
+private fun getProgramTest() -> int
+{
+    val tree: pointer<PackageTree> = new PackageTree()
+    tree.registerPrograms(makePrograms())
+
+    val outerPath: pointer<ArrayList> = new QualifiedName("example")
+        .push("semantic")
+        .push("Outer")
+        .toPackageDecl()
+        .getQualifiedName()
+    val innerPath: pointer<ArrayList> = new QualifiedName("example")
+        .push("semantic")
+        .push("Outer")
+        .push("Inner")
+        .toPackageDecl()
+        .getQualifiedName()
+
+    val outer: pointer<PackageNode> = tree.getProgram(outerPath)
+    val inner: pointer<PackageNode> = tree.getProgram(innerPath)
+
+    if outer == null || !outer.isProgram():
+        return 1
+
+    if inner == null || !inner.isSubProgram():
+        return 2
+
+    if tree.getProgram(new QualifiedName("example")
+        .push("semantic")
+        .toPackageDecl()
+        .getQualifiedName()) != null:
+        return 3
+
+    return if tree.getProgram(new QualifiedName("missing")
+        .toPackageDecl()
+        .getQualifiedName()) == null: 0 else: 4
+}
+
+
+private fun containProgramTest() -> int
+{
+    val packageDeclaration: pointer<PackageDeclaration> =
+        new QualifiedName("example").push("semantic").toPackageDecl()
+    val imported: pointer<ImportAPI> = new ImportAPI(
+        packageDeclaration.getQualifiedName(),
+        ImportAPI.STRUCT_TYPE,
+        "Imported")
+    imported.pushInner(new ImportAPI(
+        packageDeclaration.getQualifiedName(),
+        ImportAPI.STRUCT_TYPE,
+        "Imported$Nested"))
+
+    val imports: pointer<Imports> = new Imports()
+    imports.push(imported)
+
+    val tree: pointer<PackageTree> = new PackageTree()
+    tree.register(makePrograms(), imports)
+
+    if !tree.containProgram(new QualifiedName("example")
+        .push("semantic")
+        .push("Outer")
+        .push("Inner")
+        .toPackageDecl()
+        .getQualifiedName()):
+        return 1
+
+    if !tree.containProgram(new QualifiedName("example")
+        .push("semantic")
+        .push("Imported")
+        .push("Nested")
+        .toPackageDecl()
+        .getQualifiedName()):
+        return 2
+
+    if tree.containProgram(new QualifiedName("example")
+        .push("semantic")
+        .toPackageDecl()
+        .getQualifiedName()):
+        return 3
+
+    if tree.containProgram(new QualifiedName("missing")
+        .toPackageDecl()
+        .getQualifiedName()):
+        return 4
+
+    return if !tree.containProgram(null): 0 else: 5
+}
+
+
+private fun containPackageTest() -> int
+{
+    val tree: pointer<PackageTree> = new PackageTree()
+    tree.registerPrograms(makePrograms())
+
+    if !tree.containPackage(new QualifiedName("example")
+        .toPackageDecl()
+        .getQualifiedName()):
+        return 1
+
+    if !tree.containPackage(new QualifiedName("example")
+        .push("semantic")
+        .toPackageDecl()
+        .getQualifiedName()):
+        return 2
+
+    if tree.containPackage(new QualifiedName("example")
+        .push("semantic")
+        .push("Outer")
+        .toPackageDecl()
+        .getQualifiedName()):
+        return 3
+
+    if tree.containPackage(new QualifiedName("missing")
+        .toPackageDecl()
+        .getQualifiedName()):
+        return 4
+
+    return if tree.containPackage(null): 0 else: 5
 }
 
 
@@ -373,7 +577,7 @@ private fun getChildrenTest() -> int
 }
 
 
-private fun checkTest() -> int
+private fun checkPackageTreeTest() -> int
 {
     val validTree: pointer<PackageTree> = new PackageTree()
     val validDiagnostics: pointer<Diagnostics> = new Diagnostics()

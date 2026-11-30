@@ -71,6 +71,87 @@ struct PackageNode
         new PackageNode(null, ROOT_TYPE, "<root>", null)
 
 
+    static fun containProgram(
+        root: pointer<PackageNode>,
+        path: pointer<ArrayList>
+    ) -> pointer<PackageNode>
+    {
+        if root == null || path == null:
+            return null
+
+        if path.length <= 0:
+            return if root.isProgram() || root.isSubProgram() ||
+                root.isImportedProgram() || root.isSubImportedProgram():
+                    root
+                else:
+                    null
+
+        var current: pointer<PackageNode> = root
+
+        for (var i: int = 0; i < path.length; i++):
+        {
+            val slot: pointer<pointer<char>> =
+                path.get(i) as pointer<pointer<char>>
+
+            if slot == null || slot.deref == null:
+                return null
+
+            val name: pointer<char> = slot.deref
+            val count: int = current.childrenCount(name)
+
+            if count <= 0:
+                return null
+
+            if count > 1:
+            {
+                val remaining: pointer<ArrayList> =
+                    path.extract(i + 1, path.length)
+                var matched: pointer<PackageNode> =
+                    containProgram(current.getPackage(name), remaining)
+
+                if matched == null:
+                    matched = containProgram(current.getProgram(name), remaining)
+
+                if matched == null:
+                    matched = containProgram(current.getSubProgram(name), remaining)
+
+                if matched == null:
+                    matched = containProgram(current.getImport(name), remaining)
+
+                if matched == null:
+                    matched = containProgram(current.getSubImport(name), remaining)
+
+                return matched
+            }
+
+            var next: pointer<PackageNode> = current.getPackage(name)
+
+            if next == null:
+                next = current.getProgram(name)
+
+            if next == null:
+                next = current.getSubProgram(name)
+
+            if next == null:
+                next = current.getImport(name)
+
+            if next == null:
+                next = current.getSubImport(name)
+
+            if next == null:
+                return null
+
+            current = next
+        }
+
+        return if current.isProgram() || current.isSubProgram() ||
+            current.isImportedProgram() || current.isSubImportedProgram():
+                current
+            else:
+                null
+    }
+
+
     private static fun getChildIndex(type: int) -> int =
         if type == PACKAGE_TYPE:
             PACKAGE_INDEX
@@ -92,10 +173,7 @@ struct PackageNode
     private var name: pointer<char>
 
 
-    private var program: pointer<NormalizedProgram>
-
-
-    private var importAPI: pointer<ImportAPI>
+    private var programContent: pointer<*>
 
 
     private var parrent: pointer<PackageNode>
@@ -108,13 +186,12 @@ struct PackageNode
         parrent: pointer<PackageNode>,
         type: int,
         name: pointer<char>,
-        program: pointer<NormalizedProgram>
+        programContent: pointer<*>
     )
     {
         this.type = type
         this.name = name
-        this.program = program
-        this.importAPI = null
+        this.programContent = programContent
         this.parrent = parrent
         this.children = if type == EMPTY_TYPE:
                 null
@@ -276,13 +353,11 @@ struct PackageNode
         if importAPI == null || importAPI.getOwnName() == null:
             return null
 
-        val child: pointer<PackageNode> = new PackageNode(
+        return this.addChild(new PackageNode(
             this,
             IMPORT_TYPE,
             importAPI.getOwnName(),
-            null)
-        child.importAPI = importAPI
-        return this.addChild(child)
+            importAPI))
     }
 
 
@@ -291,13 +366,11 @@ struct PackageNode
         if importAPI == null || importAPI.getOwnName() == null:
             return null
 
-        val child: pointer<PackageNode> = new PackageNode(
+        return this.addChild(new PackageNode(
             this,
             SUB_IMPORT_TYPE,
             importAPI.getOwnName(),
-            null)
-        child.importAPI = importAPI
-        return this.addChild(child)
+            importAPI))
     }
 
 
@@ -325,13 +398,24 @@ struct PackageNode
     fun isPackage() -> bool = this.type == PACKAGE_TYPE
 
 
-    fun getProgram() -> pointer<NormalizedProgram> = this.program
+    fun getProgram() -> pointer<NormalizedProgram> =
+        if this.isProgram() || this.isSubProgram():
+            this.programContent as pointer<NormalizedProgram>
+        else:
+            null
 
 
-    fun getImportAPI() -> pointer<ImportAPI> = this.importAPI
+    fun getImportAPI() -> pointer<ImportAPI> =
+        if this.isImportedProgram() || this.isSubImportedProgram():
+            this.programContent as pointer<ImportAPI>
+        else:
+            null
 
 
     fun getOwnName() -> pointer<char> = this.name
+
+
+    fun getParrent() -> pointer<PackageNode> = this.parrent
 
 
     fun getChildren() -> pointer<ArrayList>
