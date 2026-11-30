@@ -301,14 +301,23 @@ private fun normalTypeBind(
 struct TypeResolveCache
 {
     private var resolvedTypes: pointer<HashMap>
+
     private var currentProgram: pointer<NormalizedProgram>
+
     private var packageTree: pointer<PackageTree>
 
+    private var diagnostics: pointer<Diagnostics>
 
-    constructor(currentProgram: pointer<NormalizedProgram>, packageTree: pointer<PackageTree>)
+
+    constructor(
+        currentProgram: pointer<NormalizedProgram>, 
+        packageTree: pointer<PackageTree>,
+        diagnostics: pointer<Diagnostics>
+    )
     {
         this.currentProgram = currentProgram
         this.packageTree = packageTree
+        this.diagnostics = diagnostics
         this.resolvedTypes = new HashMap(String.stringListEq, String.stringListHash)
     }
     
@@ -331,12 +340,9 @@ struct TypeResolveCache
             this.resolvedTypes.get(qname) as pointer<PackageNode>
 
 
-    fun normalTypeBindCached(
-        unsolvedType: pointer<NormalType>,
-        diagnostics: pointer<Diagnostics>
-    ) -> pointer<PackageNode>
+    fun normalTypeBindCached(unsolvedType: pointer<NormalType>) -> pointer<PackageNode>
     {
-        if unsolvedType == null || diagnostics == null:
+        if unsolvedType == null:
             return null
 
         val qname: pointer<ArrayList> = unsolvedType.getQName()
@@ -362,7 +368,8 @@ struct TypeResolveCache
             unsolvedType,
             this.currentProgram,
             this.packageTree,
-            diagnostics)
+            this.diagnostics
+        )
 
         this.putResult(cacheKey, result)
         return result
@@ -373,8 +380,7 @@ struct TypeResolveCache
 
 private fun normalTypeBindIt(
     unsolvedType: pointer<NormalType>,
-    cache: pointer<TypeResolveCache>,
-    diagnostics: pointer<Diagnostics>
+    cache: pointer<TypeResolveCache>
 ) -> pointer<NormalType>
 {
     if unsolvedType == null || cache == null:
@@ -383,7 +389,7 @@ private fun normalTypeBindIt(
     var success: bool = true
 
     if !unsolvedType.isResolved():
-        success = cache.normalTypeBindCached(unsolvedType, diagnostics) != null
+        success = cache.normalTypeBindCached(unsolvedType) != null
 
     for (var i: int = 0; i < unsolvedType.length; i++):
     {
@@ -391,8 +397,8 @@ private fun normalTypeBindIt(
 
         val resolvedArgument: pointer<Type> = typeBind(
             typeArgument,
-            cache,
-            diagnostics)
+            cache
+        )
 
         if resolvedArgument == null:
             success = false
@@ -404,34 +410,26 @@ private fun normalTypeBindIt(
 
 private fun functionTypeBind(
     unsolvedType: pointer<FunctionType>,
-    cache: pointer<TypeResolveCache>,
-    diagnostics: pointer<Diagnostics>
+    cache: pointer<TypeResolveCache>
 ) -> pointer<FunctionType>
 {
     if unsolvedType == null || cache == null:
         return null
 
     var success: bool = true
-    val parameterTypes: pointer<ArrayList> =
-        unsolvedType.getParameterTypes()
+    val parameterTypes: pointer<ArrayList> = unsolvedType.getParameterTypes()
 
     for (var i: int = 0; i < parameterTypes.length; i++):
     {
         val parameterType: pointer<Type> = parameterTypes.get(i) as pointer<Type>
 
-        if typeBind(
-            parameterType,
-            cache,
-            diagnostics) == null:
+        if typeBind(parameterType, cache) == null:
             success = false
     }
 
     val returnType: pointer<Type> = unsolvedType.getReturnType()
 
-    if typeBind(
-        returnType,
-        cache,
-        diagnostics) == null:
+    if typeBind(returnType, cache) == null:
         success = false
 
     return if success: unsolvedType else: null
@@ -440,8 +438,7 @@ private fun functionTypeBind(
 
 fun typeBind(
     unsolvedType: pointer<Type>,
-    cache: pointer<TypeResolveCache>,
-    diagnostics: pointer<Diagnostics>
+    cache: pointer<TypeResolveCache>
 ) -> pointer<Type>
 {
     if unsolvedType == null || cache == null:
@@ -451,10 +448,7 @@ fun typeBind(
     {
         val normalType: pointer<NormalType> = unsolvedType.getHost() as pointer<NormalType>
 
-        if normalType == null || normalTypeBindIt(
-            normalType,
-            cache,
-            diagnostics) == null:
+        if normalType == null || normalTypeBindIt(normalType, cache) == null:
             return null
 
         return unsolvedType
@@ -464,10 +458,7 @@ fun typeBind(
     {
         val functionType: pointer<FunctionType> = unsolvedType.getHost() as pointer<FunctionType>
 
-        if functionType == null || functionTypeBind(
-            functionType,
-            cache,
-            diagnostics) == null:
+        if functionType == null || functionTypeBind(functionType, cache) == null:
             return null
 
         return unsolvedType
