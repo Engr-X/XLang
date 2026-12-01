@@ -33,6 +33,7 @@ import xlang.compiler.semantic.structure.PackageNode
 import xlang.compiler.type.NormalType
 import xlang.compiler.type.Type
 import xlang.lexer.Token
+import xlang.parser.ParserUtil
 import xlang.util.ArrayList
 import xlang.util.HashMap
 import xlang.util.MapEntry
@@ -40,6 +41,18 @@ import xlang.util.string.String
 import xlang.util.string.StringBuilder
 
 
+/**
+ * Compares two child names for string equality.
+ *
+ * Both pointers are interpreted as null-terminated strings
+ * and compared using String.streq.
+ *
+ * @param left                  the first child name to compare.
+ * @param right                 the second child name to compare.
+ *
+ * @return                      true if both child names are equal;
+ *                              false otherwise.
+ */
 private fun childNameEq(left: pointer<*>, right: pointer<*>) -> bool =
     String.streq(left as pointer<char>, right as pointer<char>)
 
@@ -248,7 +261,15 @@ struct NormalizedProgram
      * <p>The representation matches {@code ImportAPI}: each item is a
      * {@code pointer<char>} slot stored inside an {@code ArrayList}.</p>
      */
-    private var packageName: pointer<ArrayList>
+    private var packagePath: pointer<ArrayList>
+
+    /**
+     * Stores the class path associated with this type.
+     *
+     * The path is represented as an ordered collection of class name
+     * components, including the enclosing classes and the type name.
+     */
+    private var classPath: pointer<ArrayList>
 
     /**
      * The type of declaration body represented by this normalized program.
@@ -337,6 +358,9 @@ struct NormalizedProgram
      */
     private var packageNode: pointer<PackageNode>
 
+    private var nameCache: pointer<ArrayList>
+
+    private var fullPath: pointer<ArrayList>
 
     /**
      * Creates a normalized program from the specified top-level program
@@ -392,10 +416,12 @@ struct NormalizedProgram
             else:
                 preprocessSettings
 
-        this.packageName = if packageDeclaration == null:
+        this.packagePath = if packageDeclaration == null:
                 new ArrayList(sizeof(pointer<char>))
             else:
                 packageDeclaration.getQualifiedName()
+
+        this.classPath = null
 
         this.imports = if imports == null:
                 new ArrayList(sizeof(ImportDeclaration))
@@ -411,6 +437,15 @@ struct NormalizedProgram
         this.children = null
         this.parrent = null
         this.packageNode = null
+
+
+        this.nameCache = new ArrayList(sizeof(pointer<ArrayList>), 8, 1.0)
+        val emptyName: pointer<ArrayList> = null
+
+        for (var i: int = 0; i < 8; i++):
+            this.nameCache.push(emptyName.ref)
+
+        this.fullPath = null
     }
 
 
@@ -471,13 +506,13 @@ struct NormalizedProgram
      */
     fun addChild(child: pointer<NormalizedProgram>) -> pointer<NormalizedProgram>
     {
-        if child == null || child.getOwnName() == null:
+        if child == null || child.getTypeName() == null:
             return this
 
         if this.children == null:
             this.children = new HashMap(childNameEq, String.strHash)
 
-        this.children.put(child.getOwnName(), child)
+        this.children.put(child.getTypeName(), child)
         return this
     }
 
@@ -533,84 +568,202 @@ struct NormalizedProgram
 
 
     /**
-     * Returns the name associated with the current declaration body.
+     * Retrieves the normalized package path of this program.
      *
-     * <p>Currently, only struct bodies provide a body name. The name is
-     * computed during construction and stored in the normalized body-name
-     * field.</p>
+     * The package path is represented as an ordered collection
+     * of package name components.
      *
-     * <p>If the body does not represent a struct, or if no body has been assigned,
-     * this function returns {@code null}.</p>
+     * @return                  the normalized package path.
      *
-     * @return                  the name of the current struct body, or {@code null} if the current
-     *                          body has no applicable name
+     * @note                    The collection is returned directly
+     *                          without being copied or cloned.
      */
-    fun getOwnName() -> pointer<char> = this.bodyName
+    fun getPackage() -> pointer<ArrayList> = this.packagePath
 
 
     /**
-     * Builds the mangled declaration name represented by this program's parent
-     * chain.
+     * Retrieves the normalized body type of this program.
      *
-     * <p>A top-level declaration contributes only its own name. Each nested
-     * declaration appends the nested-type separator and its own name to the path
-     * produced by its parent. For example, {@code a}, {@code a$b}, and
-     * {@code a$b$bc} represent successive nesting levels.</p>
-     *
-     * <p>The package name is intentionally excluded because this function only
-     * builds the declaration-name portion used by type-name mangling.</p>
-     *
-     * @return                  a builder containing the mangled declaration name
+     * @return                  the integer identifier representing
+     *                          the normalized body type.
      */
-    fun getTypePathName() -> pointer<StringBuilder>
-    {
-        val result: pointer<StringBuilder> = if this.parrent == null:
-                new StringBuilder()
-            else:
-                this.parrent.getTypePathName()
-
-        if this.bodyName == null:
-            return result
-
-        if result.length > 0:
-            result.append(NormalType.NAME_SPLITER)
-
-        result.append(this.bodyName)
-        return result
-    }
-
-
-    /**
-     * Constructs the fully qualified name of this type.
-     *
-     * @return                  qualified-name components ending with the type path
-     */
-    fun getQualifiedTypeName() -> pointer<ArrayList>
-    {
-        val result: pointer<ArrayList> = if this.packageName == null:
-                new ArrayList(sizeof(pointer<char>))
-            else:
-                this.packageName.clone()
-
-        val typePath: pointer<StringBuilder> = this.getTypePathName()
-
-        if typePath.length > 0:
-        {
-            val test: pointer<char> = typePath.getText()
-            result.push(test.ref)
-        }
-
-        return result
-    }
-
-
-    // Returns normalized package-name components.
-    fun getPackage() -> pointer<ArrayList> = this.packageName
-
-
-    // Returns the normalized body type.
     fun getBodyType() -> int = this.bodyType
 
+
+    /**
+     * Recursively collects the class path of the specified program.
+     *
+     * Traverses the parent program hierarchy from the outermost
+     * program to the current program, appending each non-null body
+     * name to the destination collection.
+     *
+     * @param currentProgram     the program whose class path is collected.
+     * @param dest               the destination collection receiving
+     *                           the ordered class name components.
+     *
+     * @note                     Null programs and destination collections
+     *                           are ignored.
+     *
+     * @note                     Class names are stored by reference
+     *                           without being copied or cloned.
+     */
+    private fun collectClassPath(
+        currentProgram: pointer<NormalizedProgram>,
+        dest: pointer<ArrayList>
+    )
+    {
+        if currentProgram == null || dest == null:
+            return
+
+        if currentProgram.parrent != null:
+            this.collectClassPath(currentProgram.parrent, dest)
+
+        if currentProgram.bodyName != null:
+            dest.push(currentProgram.bodyName.ref)
+    }
+
+
+    /**
+     * Retrieves the complete class path of this program.
+     *
+     * If the class path has already been collected, the cached
+     * collection is returned directly.
+     *
+     * Otherwise, a new collection is created and populated by
+     * recursively traversing the parent program hierarchy.
+     *
+     * The resulting path contains the class names in order
+     * from the outermost enclosing class to the current class.
+     *
+     * @return                   the cached or newly constructed ArrayList
+     *                           containing the ordered class name components.
+     *
+     * @note                     The collected class path is cached for
+     *                           subsequent calls.
+     *
+     * @note                     Changes to the program hierarchy or body
+     *                           names are not automatically reflected
+     *                           after the class path has been cached.
+     */
+    private fun collectClassPath() -> pointer<ArrayList>
+    {
+        if this.classPath != null:
+            return this.classPath
+
+        val result: pointer<ArrayList> = new ArrayList(sizeof(pointer<char>))
+        this.collectClassPath(this, result)
+        this.classPath = result
+        return result
+    }
+
+         
+    /**
+     * Builds the qualified name of this program.
+     *
+     * The name is constructed from the program's package path and
+     * class hierarchy using NormalType.buildName.
+     *
+     * The supplied flags control whether package components,
+     * enclosing class names, and generic type information
+     * are included in the resulting name.
+     *
+     * @param containPackage      whether to include the package path.
+     * @param containOuterClass   whether to include enclosing class names.
+     * @param containGeneric      whether to include generic type information.
+     *
+     * @return                    an ArrayList containing the constructed
+     *                            name components.
+     *
+     * @note                      The class path is collected and cached
+     *                            before being passed to NormalType.buildName.
+     */
+    fun buildName(
+        containPackage: bool,
+        containOuterClass: bool,
+        containGeneric: bool
+    ) -> pointer<ArrayList>
+    {
+        val cacheIndex: int =
+            (if containPackage: 4 else: 0) +
+            (if containOuterClass: 2 else: 0) +
+            (if containGeneric: 1 else: 0)
+
+        val cachedName: pointer<pointer<ArrayList>> =
+            this.nameCache.get(cacheIndex) as pointer<pointer<ArrayList>>
+
+        if cachedName != null && cachedName.deref != null:
+            return cachedName.deref
+
+        val result: pointer<ArrayList> = NormalType.buildName(
+            this.packagePath,
+            this.collectClassPath(),
+            containPackage,
+            containOuterClass,
+            containGeneric)
+
+        this.nameCache.set(cacheIndex, result.ref)
+        return result
+    }
+
+
+    /**
+     * Retrieves the name of this program without package or enclosing
+     * class information.
+     *
+     * Generic type information is included in the resulting name.
+     *
+     * @return                  the null-terminated name string of this
+     *                          program, including generic type information,
+     *                          or null if name construction fails.
+     *
+     * @note                    The name is retrieved through getName
+     *                          and may be returned from its internal cache.
+     */
+    fun getTypeName() -> pointer<char>
+    {
+        val names: pointer<ArrayList> = this.buildName(false, false, true)
+
+        if names == null || names.length <= 0:
+            return null
+
+        val name: pointer<pointer<char>> =
+            names.get(names.length - 1) as pointer<pointer<char>>
+
+        return if name == null: null else: name.deref
+    }
+
+
+    /**
+     * Retrieves the type name components of this program.
+     *
+     * The name is constructed without package or enclosing class
+     * information, while preserving generic type information.
+     *
+     * @return                  an ArrayList containing the type name
+     *                          components, including generic information,
+     *                          or null if name construction fails.
+     *
+     * @note                    Name construction is delegated to buildName.
+     */
+    fun getQualifiedTypeName() -> pointer<ArrayList> = this.buildName(false, false, true)
+
+
+    /**
+     * Retrieves the package-qualified type name of this program.
+     *
+     * The name is constructed from the package path and complete
+     * class hierarchy, including enclosing class names.
+     *
+     * Generic type information is excluded from the resulting name.
+     *
+     * @return                  an ArrayList containing the package-qualified
+     *                          type name components without generic information,
+     *                          or null if name construction fails.
+     *
+     * @note                    Name construction is delegated to buildName.
+     */
+    fun getPackTypeName() -> pointer<ArrayList> = this.buildName(true, true, false)
+       
 
     /**
      * Returns the raw declaration body referenced by this normalized program.
@@ -660,21 +813,15 @@ struct NormalizedProgram
     }
 
 
-    /**
-     * Returns the registry containing function members.
-     */
+    // Returns the registry containing function members.
     fun getFunctionRegistry() -> pointer<MemberRegistry> = this.functionRegistry
 
 
-    /**
-     * Returns the registry containing variable-like members.
-     */
+    // Returns the registry containing variable-like members.
     fun getVariableRegistry() -> pointer<MemberRegistry> = this.variableRegistry
 
 
-    /**
-     * Returns the registry containing constructor members.
-     */
+    // Returns the registry containing constructor members.
     fun getConstructorRegistry() -> pointer<MemberRegistry> = this.constructorRegistry
 
 
@@ -710,10 +857,10 @@ struct NormalizedProgram
      *                          the normalized package-name component list
      */
     fun getPackageDeclaration() -> pointer<PackageDeclaration> =
-        if this.packageName == null:
+        if this.packagePath == null:
             null
         else:
-            new PackageDeclaration(this.packageName.clone())
+            new PackageDeclaration(this.packagePath.clone())
 
 
     /**

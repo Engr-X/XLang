@@ -297,7 +297,7 @@ private fun expandNamespaceImport(
                 !child.isSubImportedProgram()):
                 continue
 
-            val name: pointer<char> = child.getOwnName()
+            val name: pointer<char> = child.getTypeName()
 
             if name == null:
                 continue

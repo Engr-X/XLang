@@ -92,7 +92,7 @@ private fun findNodeByPath(
             val message: pointer<StringBuilder> =
                 new StringBuilder(Diagnostic.CLASS_IS_NOT_VISIBLE_MSG)
             val qualifiedName: pointer<ArrayList> =
-                BoundTargetUtil.getQualifiedTypeName(currentNode)
+                BoundTargetUtil.getPackTypeName(currentNode)
 
             if qualifiedName != null:
                 message.append(ParserUtil.qnameToString(qualifiedName))
@@ -205,7 +205,7 @@ private fun normalTypeBind(
         packageTree == null || diagnostics == null:
         return null
 
-    val typeQName: pointer<ArrayList> = unsolvedType.getQName()
+    val typeQName: pointer<ArrayList> = unsolvedType.getRawQName()
 
     if typeQName == null || typeQName.length <= 0:
         return null
@@ -216,7 +216,7 @@ private fun normalTypeBind(
     var firstMatchedNode: pointer<PackageNode> = null
 
     // check current class
-    if String.streq(firstTypeName, currentProgram.getOwnName()):
+    if String.streq(firstTypeName, currentProgram.getTypeName()):
     {
         sameTypeTree = true
         firstMatchedNode = currentProgram.getNode()
@@ -287,12 +287,14 @@ private fun normalTypeBind(
     if matchedNode == null:
         return null
 
-    val qualifiedTypeName: pointer<ArrayList> = BoundTargetUtil.getQualifiedTypeName(matchedNode)
+    val packagePath: pointer<ArrayList> = BoundTargetUtil.getPackagePath(matchedNode)
+    val qualifiedTypeName: pointer<ArrayList> =
+        BoundTargetUtil.getQualifiedTypeName(matchedNode)
 
-    if qualifiedTypeName == null:
+    if packagePath == null || qualifiedTypeName == null:
         return null
 
-    unsolvedType.updateQName(qualifiedTypeName)
+    unsolvedType.update(packagePath, qualifiedTypeName, -1)
 
     return matchedNode
 }
@@ -345,7 +347,7 @@ struct TypeResolveCache
         if unsolvedType == null:
             return null
 
-        val qname: pointer<ArrayList> = unsolvedType.getQName()
+        val qname: pointer<ArrayList> = unsolvedType.getRawQName()
 
         if qname == null || qname.length <= 0:
             return null
@@ -353,13 +355,14 @@ struct TypeResolveCache
         if this.contain(qname):
         {
             val cached: pointer<PackageNode> = this.get(qname)
+            val packagePath: pointer<ArrayList> = BoundTargetUtil.getPackagePath(cached)
             val qualifiedName: pointer<ArrayList> =
                 BoundTargetUtil.getQualifiedTypeName(cached)
 
-            if qualifiedName == null:
+            if packagePath == null || qualifiedName == null:
                 return null
 
-            unsolvedType.updateQName(qualifiedName)
+            unsolvedType.update(packagePath, qualifiedName, -1)
             return cached
         }
 

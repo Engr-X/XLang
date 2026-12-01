@@ -34,6 +34,7 @@ import xlang.lexer.Token
 import xlang.lexer.TokenPosition
 import xlang.parser.ParserUtil
 import xlang.util.ArrayList
+import xlang.util.Memory
 import xlang.util.string.String
 import xlang.util.string.StringBuilder
 
@@ -106,6 +107,226 @@ struct NormalType
 
 
     /**
+     * Builds selected components of a qualified type name.
+     *
+     * <p>For {@code xlang.collections.Map<int, double>.Entry<int, double>},
+     * the arguments produce the following names:</p>
+     *
+     * <pre>
+     * false, false, false -> [Entry]
+     * false, false, true  -> [Entry?I..D~]
+     * false, true,  false -> [Map?I..D~$Entry]
+     * false, true,  true  -> [Map?I..D~$Entry?I..D~]
+     * true,  false, false -> [xlang, collections]
+     * true,  false, true  -> [xlang, collections]
+     * true,  true,  false -> [xlang, collections, Map?I..D~$Entry]
+     * true,  true,  true  -> [xlang, collections, Map?I..D~$Entry?I..D~]
+     * </pre>
+     *
+     * <p>Outer classes always include their generic arguments. The
+     * {@code containGeneric} flag controls only the current class.</p>
+     *
+     * @param packagePath         package-name components
+     * @param classPath           mangled outer-to-inner class-name components
+     * @param containPackage      whether package-name components are included
+     * @param containOuterClass   whether the class path is included
+     * @param containGeneric      whether the current class keeps its generic arguments
+     *
+     * @return                    selected name components
+     */
+    static fun buildName(
+        packagePath: pointer<ArrayList>,
+        classPath: pointer<ArrayList>,
+        containPackage: bool,
+        containOuterClass: bool,
+        containGeneric: bool
+    ) -> pointer<ArrayList>
+    {
+        val result: pointer<ArrayList> = if containPackage && packagePath != null:
+                packagePath.clone()
+            else:
+                new ArrayList(sizeof(pointer<char>))
+
+        if classPath == null || classPath.length <= 0:
+            return result
+
+        val typePath: pointer<StringBuilder> = new StringBuilder()
+        val lastClassIndex: int = classPath.length - 1
+        val startIndex: int = if containOuterClass: 0 else: lastClassIndex
+
+        if containPackage && !containOuterClass:
+            return result
+
+        for (var i: int = startIndex; i < classPath.length; i++):
+        {
+            val className: pointer<pointer<char>> = classPath.get(i) as pointer<pointer<char>>
+
+            if className == null || className.deref == null:
+                continue
+
+            if typePath.length > 0:
+                typePath.append(NAME_SPLITER)
+
+            if i < lastClassIndex || containGeneric:
+                typePath.append(className.deref)
+            else:
+            {
+                val genericStart: int =
+                    String.strstr(className.deref, TYPES_START, false)
+
+                if genericStart < 0:
+                    typePath.append(className.deref)
+                else:
+                {
+                    for (var nameIndex: int = 0; nameIndex < genericStart; nameIndex++):
+                        typePath.append(className.deref[nameIndex])
+                }
+            }
+        }
+
+        if typePath.length <= 0:
+            return result
+
+        val name: pointer<char> = typePath.getText()
+        result.push(name.ref)
+        return result
+    }
+
+
+    /**
+     * Restores a resolved normal type from its mangled representation.
+     *
+     * Package components are separated by '.', enclosing classes by '$', and
+     * generic arguments by '..'. Generic arguments are demangled recursively.
+     * The restored type has an unknown memory size of -1.
+     */
+    static fun demangle(mangled: pointer<char>) -> pointer<NormalType>
+    {
+        if mangled == null || String.strlen(mangled) <= 0:
+            return null
+
+        if String.streq(mangled, VOID_MANGLING):
+            return NormalType.voidType()
+
+        if String.streq(mangled, BOOL_MANGLING):
+            return NormalType.boolType()
+
+        if String.streq(mangled, BYTE_MANGLING):
+            return NormalType.byteType()
+
+        if String.streq(mangled, SHORT_MANGLING):
+            return NormalType.shortType()
+
+        if String.streq(mangled, CHAR_MANGLING):
+            return NormalType.charType()
+
+        if String.streq(mangled, INT_MANGLING):
+            return NormalType.intType()
+
+        if String.streq(mangled, LONG_MANGLING):
+            return NormalType.longType()
+
+        if String.streq(mangled, FLOAT_MANGLING):
+            return NormalType.floatType()
+
+        if String.streq(mangled, DOUBLE_MANGLING):
+            return NormalType.doubleType()
+
+        if String.streq(mangled, POINTER_MANGLING):
+            return NormalType.pointerType()
+
+        val mangledLength: int = String.strlen(mangled)
+        val firstGeneric: int = String.strstr(mangled, TYPES_START, false)
+        val isPointer: bool = firstGeneric == String.strlen(POINTER_MANGLING) &&
+            String.strstr(mangled, POINTER_MANGLING, false) == 0
+        val prefixLength: int = if firstGeneric < 0: mangledLength else: firstGeneric
+        val prefix: pointer<char> =
+            Memory.allocMemory((prefixLength + 1) * sizeof(char)) as pointer<char>
+        String.substring(prefix, mangled, 0, prefixLength)
+
+        val packagePath: pointer<ArrayList> = String.split(prefix, PACKAGE_SPLITER)
+        val outerName: pointer<pointer<char>> = packagePath.pop() as pointer<pointer<char>>
+
+        if outerName == null || outerName.deref == null:
+            return null
+
+        val name: pointer<StringBuilder> = new StringBuilder(outerName.deref)
+
+        if firstGeneric >= 0:
+            name.append(mangled + firstGeneric)
+
+        val classPath: pointer<ArrayList> = String.split(name.getText(), NAME_SPLITER)
+
+        if classPath.length <= 0:
+            return null
+
+        val lastClassIndex: int = classPath.length - 1
+        val lastClassSlot: pointer<pointer<char>> =
+            classPath.get(lastClassIndex) as pointer<pointer<char>>
+
+        if lastClassSlot == null || lastClassSlot.deref == null:
+            return null
+
+        val lastClass: pointer<char> = lastClassSlot.deref
+        val genericStart: int = String.strstr(lastClass, TYPES_START, false)
+        val genericEnd: int = String.strstr(lastClass, TYPES_END, true)
+
+        if (genericStart < 0) != (genericEnd < 0) ||
+            (genericStart >= 0 && genericStart >= genericEnd):
+            return null
+
+        if genericStart >= 0:
+        {
+            val className: pointer<char> =
+                Memory.allocMemory((genericStart + 1) * sizeof(char)) as pointer<char>
+            String.substring(className, lastClass, 0, genericStart)
+            classPath.set(lastClassIndex, className.ref)
+        }
+
+        val result: pointer<NormalType> = if isPointer:
+                NormalType.resolved("xlang.primary", "pointer", 8)
+            else:
+                NormalType.resolved(packagePath, classPath, -1)
+
+        if genericStart < 0:
+            return result
+
+        val genericLength: int = genericEnd - genericStart - String.strlen(TYPES_START)
+        val genericText: pointer<char> =
+            Memory.allocMemory((genericLength + 1) * sizeof(char)) as pointer<char>
+        String.substring(
+            genericText,
+            lastClass,
+            genericStart + String.strlen(TYPES_START),
+            genericLength)
+
+        val generics: pointer<ArrayList> = String.split(genericText, GENERIC_SPLITER)
+
+        for (var i: int = 0; i < generics.length; i++):
+        {
+            val generic: pointer<pointer<char>> =
+                generics.get(i) as pointer<pointer<char>>
+
+            putln(generic.deref)
+            val type: pointer<NormalType> = if generic == null:
+                    null
+                else:
+                    NormalType.demangle(generic.deref)
+
+
+
+
+            if type == null:
+                return null
+
+            result.addTypeArgument(Type.fromNormal(type))
+        }
+
+        return result
+    }
+
+
+    /**
      * Creates a resolved normal type using the specified package name,
      * type name, and memory size.
      *
@@ -122,28 +343,44 @@ struct NormalType
      *
      * @return                  a newly created resolved {@link NormalType}
      */
-    static fun resolved(packageName: pointer<char>, typeName: pointer<char>, memSize: int) -> pointer<NormalType> =
-        new NormalType(String.split(packageName, "."), typeName, memSize)
+    static fun resolved(
+        packagePath: pointer<char>,
+        classPath: pointer<char>,
+        memSize: int
+    ) -> pointer<NormalType> = new NormalType(
+            null,
+            String.split(packagePath, PACKAGE_SPLITER),
+            String.split(classPath, NAME_SPLITER),
+            true,
+            memSize
+        )
 
 
     /**
-    * Creates a resolved normal type using an already parsed package name.
-    *
-    * Unlike {@link resolved(pointer<char>, pointer<char>, int)}, this overload
-    * accepts the package name as an {@link ArrayList} containing its individual
-    * package components. No additional package-name parsing is performed.
-    *
-    * A type created by this method is considered resolved because its
-    * package information is already available.
-    *
-    * @param packageName        the parsed package components of the type
-    * @param typeName           the name of the type
-    * @param memSize            the memory size associated with the type
-    *
-    * @return                   a newly created resolved {@link NormalType}
-    */
-    static fun resolved(packageName: pointer<ArrayList>, typeName: pointer<char>, memSize: int) -> pointer<NormalType> =
-        new NormalType(packageName, typeName, memSize)
+     * Creates a resolved normal type using the specified package path,
+     * class path, and memory size.
+     *
+     * The package and class paths are provided as ordered collections
+     * of name components, so no additional string splitting is required.
+     *
+     * The type is marked as resolved during construction.
+     *
+     * @param packagePath       the package name components of the type.
+     * @param classPath         the class path components, including the
+     *                          enclosing classes and the type name.
+     * @param memSize           the runtime memory size in bytes.
+     *
+     * @return                  a newly created resolved {@link NormalType}.
+     *
+     * @note                    The supplied path collections are stored
+     *                          directly without being copied or cloned.
+     */
+    static fun resolved(
+        packagePath: pointer<ArrayList>,
+        classPath: pointer<ArrayList>,
+        memSize: int
+    ) -> pointer<NormalType> =
+        new NormalType(null, packagePath, classPath, true, memSize)
 
 
     /**
@@ -158,7 +395,7 @@ struct NormalType
      * @return                  a newly created unresolved {@code NormalType}
      */
     static fun unresolved(qname: pointer<ArrayList>) -> pointer<NormalType> =
-        new NormalType(qname, false, 0)
+        new NormalType(qname, null, null, false, -1)
 
 
     /**
@@ -302,12 +539,29 @@ struct NormalType
     private var isResolved: bool
 
     /**
-     * Stores the fully qualified name of this type.
+     * Stores the raw qualified name of this type.
      *
-     * The name is represented as an ordered collection of path components,
-     * including the enclosing namespaces and the type name.
+     * The qualified name is represented as an ordered collection of
+     * package and class name components, including the enclosing classes
+     * and the type name. It is used for type resolution and binding.
      */
-    private var qualifiedName: pointer<ArrayList>
+    private var rawQName: pointer<ArrayList>
+
+    /**
+     * Stores the package path of this type.
+     *
+     * The path is represented as an ordered collection of package
+     * name components, excluding the enclosing class names and type name.
+     */
+    private var packagePath: pointer<ArrayList>
+
+    /**
+     * Stores the class path of this type.
+     *
+     * The path is represented as an ordered collection of class
+     * name components, including the enclosing classes and the type name.
+     */
+    private var classPath: pointer<ArrayList>
 
     /**
      * Stores nested type arguments.
@@ -340,27 +594,38 @@ struct NormalType
 
 
     /**
-     * Creates a type from a raw qualified name.
+     * Creates a type with the specified package path, class path,
+     * resolution state, and memory size.
      *
-     * <p>The supplied qualified name is stored in {@code rawQName} and is not
-     * resolved immediately. The concrete {@code packageName} and
-     * {@code typeName} fields remain unset until name resolution is performed
-     * at a later stage.</p>
+     * The package and class paths are stored directly without being
+     * copied or cloned. The resolution state indicates whether the
+     * type has already been resolved.
      *
-     * <p>The type argument list and token list are initialized as empty
-      * collections, while the size and length information are initialized to
-     * zero.</p>
+     * The type argument and token collections are initialized as empty,
+     * while the length is initialized to zero.
      *
-     * @param qname the raw qualified name associated with this type
+     * @param packagePath       the package path containing this type.
+     * @param classPath         the class path, including the enclosing
+     *                          classes and the type name.
+     * @param resolved          whether the type has already been resolved.
+     * @param memSize           the memory size associated with this type.
+     *
+     * @note                    The supplied paths are stored by reference
+     *                          without being copied or cloned.
      */
     private constructor(
-        qname: pointer<ArrayList>,
+        rawQName: pointer<ArrayList>,
+        packagePath: pointer<ArrayList>,
+        classPath: pointer<ArrayList>,
         resolved: bool,
         memSize: int
     )
     {
+        this.rawQName = rawQName
+        this.packagePath = packagePath
+        this.classPath = classPath
         this.isResolved = resolved
-        this.qualifiedName = qname
+
         this.typeArguments = new ArrayList(sizeof(Type))
         this.tokens = new ArrayList(sizeof(Token))
         this.memSize = memSize
@@ -369,55 +634,30 @@ struct NormalType
 
 
     /**
-     * Initializes a type with package-name components.
+     * Creates a resolved type from the specified package and class paths.
      *
-     * typeName is duplicated. packageName storage is cloned, while component
-     * string pointers are shared.
+     * The package path identifies the namespace containing the type,
+     * while the class path identifies the type and its enclosing classes.
      *
-     * @param packageName       package-name components, or null.
-     * @param typeName          the null-terminated simple type name.
+     * The type is marked as resolved. The type argument and token
+     * collections are initialized as empty, and the length is set to zero.
+     *
+     * @param packagePath       the null-terminated package path.
+     * @param classPath         the null-terminated class path, including
+     *                          the enclosing classes and the type name.
      * @param memSize           the runtime memory size in bytes.
-     */
-    private constructor(packageName: pointer<ArrayList>, typeName: pointer<char>, memSize: int)
-    {
-        this.isResolved = true
-        this.qualifiedName = packageName.clone()
-        this.qualifiedName.push(typeName.ref)
-        this.typeArguments = new ArrayList(sizeof(Type))
-        this.tokens = new ArrayList(sizeof(Token))
-        this.memSize = memSize
-        this.length = 0
-    }
-
-
-    /**
-     * Replaces the qualified name and marks this type as resolved.
      *
-     * @param qualifiedName     resolved qualified-name components
+     * @note                    The type is initialized in a resolved state.
      */
-    fun updateQName(qualifiedName: pointer<ArrayList>)
+    fun update(packagePath: pointer<ArrayList>, classPath: pointer<ArrayList>, memSize: int)
     {
-        if qualifiedName != this.qualifiedName:
-        {
-            if this.qualifiedName == null:
-                this.qualifiedName =
-                    new ArrayList(sizeof(pointer<char>))
-            else:
-                this.qualifiedName.length = 0
+        if packagePath != this.packagePath:
+            this.packagePath = packagePath
 
-            if qualifiedName != null:
-            {
-                for (var i: int = 0; i < qualifiedName.length; i++):
-                {
-                    val name: pointer<pointer<char>> =
-                        qualifiedName.get(i) as pointer<pointer<char>>
+        if classPath != this.classPath:
+            this.classPath = classPath
 
-                    if name != null && name.deref != null:
-                        this.qualifiedName.push(name)
-                }
-            }
-        }
-
+        this.memSize = memSize
         this.isResolved = true
     }
 
@@ -489,10 +729,11 @@ struct NormalType
      * <p>The returned list is a clone, so callers may inspect or modify it
      * without changing this type. A resolved type no longer owns a raw
      * qualified name and therefore returns an empty list.</p>
+     * eg: com.wangdi.MyClass$innerClass
      *
      * @return                  cloned unresolved qualified-name components
      */
-    fun getQName() -> pointer<ArrayList> = this.qualifiedName
+    fun getRawQName() -> pointer<ArrayList> = this.rawQName
 
 
     /**
@@ -767,7 +1008,7 @@ struct NormalType
      * and the package-name component lists must contain the same components in
      * the same order.
      *
-     * Type arguments and memory size are not compared here.
+     * Type arguments are compared recursively. Memory size is not compared.
      *
      * @param other             NormalType to compare with this NormalType
      *
@@ -781,9 +1022,31 @@ struct NormalType
         if !this.isResolved() || !other.isResolved():
             return false
 
-        return String.stringListEq(
-            this.qualifiedName,
-            other.qualifiedName)
+        if !String.stringListEq(this.packagePath, other.packagePath) ||
+            !String.stringListEq(this.classPath, other.classPath) ||
+            this.length != other.length:
+            return false
+
+        for (var i: int = 0; i < this.length; i++):
+        {
+            val left: pointer<Type> =
+                this.typeArguments.get(i) as pointer<Type>
+            val right: pointer<Type> =
+                other.typeArguments.get(i) as pointer<Type>
+
+            if left == null || right == null:
+            {
+                if left != right:
+                    return false
+
+                continue
+            }
+
+            if !left.equals(right):
+                return false
+        }
+
+        return true
     }
 
 
@@ -799,7 +1062,13 @@ struct NormalType
      *
      * @return                  string builder containing the textual type representation
      */
-    fun toString() -> pointer<StringBuilder> = ParserUtil.qnameToString(this.qualifiedName)
+    fun toString() -> pointer<StringBuilder> = ParserUtil.qnameToString(
+        NormalType.buildName(
+            this.packagePath,
+            this.classPath,
+            true,
+            true,
+            true))
 
 
     /**
@@ -812,8 +1081,22 @@ struct NormalType
      */
     fun clone() -> pointer<NormalType>
     {
+        val rawQName: pointer<ArrayList> = if this.rawQName == null:
+                null
+            else:
+                this.rawQName.clone()
+        val packagePath: pointer<ArrayList> = if this.packagePath == null:
+                null
+            else:
+                this.packagePath.clone()
+        val classPath: pointer<ArrayList> = if this.classPath == null:
+                null
+            else:
+                this.classPath.clone()
         val result: pointer<NormalType> = new NormalType(
-            this.qualifiedName.clone(),
+            rawQName,
+            packagePath,
+            classPath,
             this.isResolved,
             this.memSize)
 

@@ -320,6 +320,68 @@ fun substring(dest: pointer<char>, src: pointer<char>, start: int, length: int) 
 
 
 /**
+ * Finds the index of a substring within a string in the specified direction.
+ *
+ * Searches the null-terminated string for the specified substring
+ * using a character-by-character comparison.
+ *
+ * If reverse is false, the index of the first occurrence is returned.
+ * If reverse is true, the index of the last occurrence is returned.
+ *
+ * If the substring is empty, zero or the length of the original
+ * string is returned according to the search direction.
+ *
+ * @param str               the null-terminated string to search.
+ * @param substr            the null-terminated substring to locate.
+ * @param reverse           true to search backward; false to search forward.
+ *
+ * @return                  the zero-based index of the matching substring,
+ *                          or -1 if no match is found or either argument is null.
+ *
+ * @note                    The worst-case time complexity is O(n * m),
+ *                          where n and m are the string lengths.
+ */
+fun strstr(str: pointer<char>, substr: pointer<char>, reverse: bool) -> int
+{
+    if str == null || substr == null:
+        return -1
+
+    val strLength: int = strlen(str)
+    val substrLength: int = strlen(substr)
+
+    if substrLength == 0:
+        return if reverse: strLength else: 0
+
+    if substrLength > strLength:
+        return -1
+
+    val start: int = if reverse: strLength - substrLength else: 0
+    val end: int = if reverse: -1 else: strLength - substrLength + 1
+    val step: int = if reverse: -1 else: 1
+
+    for (var i: int = start; i != end; i += step):
+    {
+        var match: bool = true
+
+        for (var j: int = 0; j < substrLength; j++):
+        {
+            if str[i + j] != substr[j]:
+            {
+                match = false
+                break
+            }
+        }
+
+        if match:
+            return i
+    }
+
+    return -1
+}
+
+
+
+/**
  * Matches a regular expression pattern against the beginning of a string.
  *
  * This is a native wrapper around the tiny-regex based matcher. The match must
