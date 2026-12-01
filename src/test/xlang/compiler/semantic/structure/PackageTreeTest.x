@@ -114,7 +114,7 @@ private fun getRootTest() -> int
     if root == null || root != tree.getRoot():
         return 1
 
-    if !String.streq(root.getOwnName(), "<root>"):
+    if !String.streq(root.getTypeName(), "<root>"):
         return 2
 
     val children: pointer<ArrayList> = root.getChildren()
@@ -532,7 +532,7 @@ private fun getChildrenTest() -> int
         else:
             return 3
 
-        val name: pointer<char> = child.getOwnName()
+        val name: pointer<char> = child.getTypeName()
         hasUtil = hasUtil || String.streq(name, "util")
         hasParser = hasParser || String.streq(name, "parser")
         hasArrayList = hasArrayList || String.streq(name, "ArrayList")
@@ -556,7 +556,7 @@ private fun getChildrenTest() -> int
         programChildren.get(0) as pointer<PackageNode>
 
     if subProgram == null || !subProgram.isSubProgram() ||
-        !String.streq(subProgram.getOwnName(), "Iterator"):
+        !String.streq(subProgram.getTypeName(), "Iterator"):
         return 7
 
     imported.addSubImportedProgram(new ImportAPI(
@@ -572,7 +572,7 @@ private fun getChildrenTest() -> int
         importChildren.get(0) as pointer<PackageNode>
 
     if subImport == null || !subImport.isSubImportedProgram() ||
-        !String.streq(subImport.getOwnName(), "Builder"):
+        !String.streq(subImport.getTypeName(), "Builder"):
         return 9
 
     return 0

@@ -248,7 +248,7 @@ private fun unresolvedIdentifierTypeTest() -> int
     if normalType.isResolved():
         return 3
 
-    val qname: pointer<ArrayList> = normalType.getQName()
+    val qname: pointer<ArrayList> = normalType.getRawQName()
 
     if qname == null || qname.length != 1:
         return 4

@@ -43,6 +43,27 @@ fun getModifiers(node: pointer<PackageNode>) -> pointer<HashSet>
 }
 
 
+fun getPackagePath(node: pointer<PackageNode>) -> pointer<ArrayList>
+{
+    if node == null:
+        return null
+
+    if node.isProgram() || node.isSubProgram():
+    {
+        val program: pointer<NormalizedProgram> = node.getProgram()
+        return if program == null: null else: program.getPackage()
+    }
+
+    if node.isImportedProgram() || node.isSubImportedProgram():
+    {
+        val importAPI: pointer<ImportAPI> = node.getImportAPI()
+        return if importAPI == null: null else: importAPI.getPackage()
+    }
+
+    return null
+}
+
+
 fun getQualifiedTypeName(node: pointer<PackageNode>) -> pointer<ArrayList>
 {
     if node == null:
@@ -51,13 +72,34 @@ fun getQualifiedTypeName(node: pointer<PackageNode>) -> pointer<ArrayList>
     if node.isProgram() || node.isSubProgram():
     {
         val program: pointer<NormalizedProgram> = node.getProgram()
-        return program.getQualifiedTypeName()
+        return if program == null: null else: program.getQualifiedTypeName()
     }
 
     if node.isImportedProgram() || node.isSubImportedProgram():
     {
         val importAPI: pointer<ImportAPI> = node.getImportAPI()
-        return importAPI.getQualifiedTypeName()
+        return if importAPI == null: null else: importAPI.getQualifiedTypeName()
+    }
+
+    return null
+}
+
+
+fun getPackTypeName(node: pointer<PackageNode>) -> pointer<ArrayList>
+{
+    if node == null:
+        return null
+
+    if node.isProgram() || node.isSubProgram():
+    {
+        val program: pointer<NormalizedProgram> = node.getProgram()
+        return if program == null: null else: program.getPackTypeName()
+    }
+
+    if node.isImportedProgram() || node.isSubImportedProgram():
+    {
+        val importAPI: pointer<ImportAPI> = node.getImportAPI()
+        return if importAPI == null: null else: importAPI.getPackTypeName()
     }
 
     return null

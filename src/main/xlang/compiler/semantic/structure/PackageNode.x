@@ -324,52 +324,52 @@ struct PackageNode
 
     fun addProgram(program: pointer<NormalizedProgram>) -> pointer<PackageNode>
     {
-        if program == null || program.getOwnName() == null:
+        if program == null || program.getTypeName() == null:
             return null
 
         return this.addChild(new PackageNode(
             this,
             PROGRAM_TYPE,
-            program.getOwnName(),
+            program.getTypeName(),
             program))
     }
 
 
     fun addSubProgram(program: pointer<NormalizedProgram>) -> pointer<PackageNode>
     {
-        if program == null || program.getOwnName() == null:
+        if program == null || program.getTypeName() == null:
             return null
 
         return this.addChild(new PackageNode(
             this,
             SUB_PROGRAM_TYPE,
-            program.getOwnName(),
+            program.getTypeName(),
             program))
     }
 
 
     fun addImportedProgram(importAPI: pointer<ImportAPI>) -> pointer<PackageNode>
     {
-        if importAPI == null || importAPI.getOwnName() == null:
+        if importAPI == null || importAPI.getTypeName() == null:
             return null
 
         return this.addChild(new PackageNode(
             this,
             IMPORT_TYPE,
-            importAPI.getOwnName(),
+            importAPI.getTypeName(),
             importAPI))
     }
 
 
     fun addSubImportedProgram(importAPI: pointer<ImportAPI>) -> pointer<PackageNode>
     {
-        if importAPI == null || importAPI.getOwnName() == null:
+        if importAPI == null || importAPI.getTypeName() == null:
             return null
 
         return this.addChild(new PackageNode(
             this,
             SUB_IMPORT_TYPE,
-            importAPI.getOwnName(),
+            importAPI.getTypeName(),
             importAPI))
     }
 
@@ -412,7 +412,7 @@ struct PackageNode
             null
 
 
-    fun getOwnName() -> pointer<char> = this.name
+    fun getTypeName() -> pointer<char> = this.name
 
 
     fun getParrent() -> pointer<PackageNode> = this.parrent

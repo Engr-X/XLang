@@ -99,10 +99,10 @@ struct PackageTree
             val nProgram: pointer<NormalizedProgram> =
                 nPrograms.get(i) as pointer<NormalizedProgram>
 
-            if nProgram == null || nProgram.getOwnName() == null:
+            if nProgram == null || nProgram.getTypeName() == null:
                 continue
 
-            if hostProgram.hasSubProgram(nProgram.getOwnName()):
+            if hostProgram.hasSubProgram(nProgram.getTypeName()):
                 continue
 
             val subProgram: pointer<PackageNode> = hostProgram.addSubProgram(nProgram)
@@ -121,13 +121,13 @@ struct PackageTree
         if nProgram == null:
             return
 
-        if nProgram.getParrent() != null || nProgram.getOwnName() == null:
+        if nProgram.getParrent() != null || nProgram.getTypeName() == null:
             return
 
         val packageNode: pointer<PackageNode> =
             this.registerPackage(nProgram.getPackage())
 
-        if packageNode == null || packageNode.hasProgram(nProgram.getOwnName()):
+        if packageNode == null || packageNode.hasProgram(nProgram.getTypeName()):
             return
 
         val programNode: pointer<PackageNode> = packageNode.addProgram(nProgram)
@@ -152,8 +152,8 @@ struct PackageTree
         {
             val inner: pointer<ImportAPI> = importAPI.inner(i)
 
-            if inner == null || inner.getOwnName() == null ||
-                hostImport.hasSubImport(inner.getOwnName()):
+            if inner == null || inner.getTypeName() == null ||
+                hostImport.hasSubImport(inner.getTypeName()):
                 continue
 
             val child: pointer<PackageNode> =
@@ -170,13 +170,13 @@ struct PackageTree
 
     private fun registerImport(importAPI: pointer<ImportAPI>)
     {
-        if importAPI == null || importAPI.getOwnName() == null:
+        if importAPI == null || importAPI.getTypeName() == null:
             return
 
         val packageNode: pointer<PackageNode> =
             this.registerPackage(importAPI.getPackage())
 
-        if packageNode == null || packageNode.hasImport(importAPI.getOwnName()):
+        if packageNode == null || packageNode.hasImport(importAPI.getTypeName()):
             return
 
         val importNode: pointer<PackageNode> =
@@ -247,7 +247,7 @@ struct PackageTree
             val child: pointer<PackageNode> =
                 children.get(i) as pointer<PackageNode>
 
-            if child == null || child.getOwnName() == null:
+            if child == null || child.getTypeName() == null:
                 continue
 
             val isType: bool = child.isProgram() || child.isSubProgram() ||
@@ -256,7 +256,7 @@ struct PackageTree
             if !child.isPackage() && !isType:
                 continue
 
-            val name: pointer<char> = child.getOwnName()
+            val name: pointer<char> = child.getTypeName()
             current.push(name.ref)
 
             if isType:

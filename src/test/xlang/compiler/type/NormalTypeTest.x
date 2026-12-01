@@ -20,7 +20,14 @@ val TEST_GROUP: pointer<TestGroup> = genTest()
 fun genTest() -> pointer<TestGroup>
 {
     val result: pointer<TestGroup> = new TestGroup("xlang.compiler.type.NormalType")
+    val nameTG: pointer<TestGroup> = new TestGroup("buildName")
     val manglingTG: pointer<TestGroup> = new TestGroup("getMangling")
+    val demanglingTG: pointer<TestGroup> = new TestGroup("demangle")
+
+    nameTG.addTestUnion(new TestUnion(
+        TestCase.TYPE,
+        new TestCase("nestedGeneric", buildNameTest),
+        null))
 
     manglingTG.addTestUnion(new TestUnion(
         TestCase.TYPE,
@@ -46,14 +53,29 @@ fun genTest() -> pointer<TestGroup>
         TestCase.TYPE,
         new TestCase("function", functionManglingTest),
         null))
+    demanglingTG.addTestUnion(new TestUnion(
+        TestCase.TYPE,
+        new TestCase("pointer", pointerDemanglingTest),
+        null))
+    demanglingTG.addTestUnion(new TestUnion(
+        TestCase.TYPE,
+        new TestCase("nestedGeneric", nestedGenericDemanglingTest),
+        null))
 
+    result.addTestUnion(new TestUnion(TestGroup.TYPE, null, nameTG))
     result.addTestUnion(new TestUnion(TestGroup.TYPE, null, manglingTG))
+    result.addTestUnion(new TestUnion(TestGroup.TYPE, null, demanglingTG))
     return result
 }
 
 
-private fun rootType(name: pointer<char>) -> pointer<NormalType> =
-    NormalType.resolved(new ArrayList(sizeof(pointer<char>)), name, 0)
+private fun rootType(name: pointer<char>) -> pointer<NormalType>
+{
+    val packagePath: pointer<ArrayList> = new ArrayList(sizeof(pointer<char>))
+    val classPath: pointer<ArrayList> = new ArrayList(sizeof(pointer<char>))
+    classPath.push(name.ref)
+    return NormalType.resolved(packagePath, classPath, 0)
+}
 
 
 private fun hasMangling(type: pointer<NormalType>, expected: pointer<char>) -> bool
@@ -63,6 +85,85 @@ private fun hasMangling(type: pointer<NormalType>, expected: pointer<char>) -> b
 
     val mangling: pointer<StringBuilder> = type.getMangling()
     return mangling != null && String.streq(mangling.getText(), expected)
+}
+
+
+private fun nameAt(names: pointer<ArrayList>, index: int) -> pointer<char>
+{
+    if names == null || index < 0 || index >= names.length:
+        return null
+
+    val name: pointer<pointer<char>> = names.get(index) as pointer<pointer<char>>
+    return if name == null: null else: name.deref
+}
+
+
+private fun buildNameTest() -> int
+{
+    val packagePath: pointer<ArrayList> = new ArrayList(sizeof(pointer<char>))
+    val xlangName: pointer<char> = "xlang"
+    val collectionsName: pointer<char> = "collections"
+    packagePath.push(xlangName.ref)
+    packagePath.push(collectionsName.ref)
+
+    val classPath: pointer<ArrayList> = new ArrayList(sizeof(pointer<char>))
+    val mapName: pointer<char> = "Map?I..D~"
+    val entryName: pointer<char> = "Entry?I..D~"
+    classPath.push(mapName.ref)
+    classPath.push(entryName.ref)
+
+    val ownName: pointer<ArrayList> =
+        NormalType.buildName(packagePath, classPath, false, false, false)
+    val ownNameWithGeneric: pointer<ArrayList> =
+        NormalType.buildName(packagePath, classPath, false, false, true)
+    val packageOnly: pointer<ArrayList> =
+        NormalType.buildName(packagePath, classPath, true, false, false)
+    val packageWithGeneric: pointer<ArrayList> =
+        NormalType.buildName(packagePath, classPath, true, false, true)
+    val typePath: pointer<ArrayList> =
+        NormalType.buildName(packagePath, classPath, false, true, false)
+    val completeTypePath: pointer<ArrayList> =
+        NormalType.buildName(packagePath, classPath, false, true, true)
+    val qualifiedPath: pointer<ArrayList> =
+        NormalType.buildName(packagePath, classPath, true, true, false)
+    val completeQualifiedPath: pointer<ArrayList> =
+        NormalType.buildName(packagePath, classPath, true, true, true)
+
+    if ownName.length != 1 || !String.streq(nameAt(ownName, 0), "Entry"):
+        return 1
+
+    if ownNameWithGeneric.length != 1 ||
+        !String.streq(nameAt(ownNameWithGeneric, 0), "Entry?I..D~"):
+        return 2
+
+    if packageOnly.length != 2 || !String.streq(nameAt(packageOnly, 0), "xlang") ||
+        !String.streq(nameAt(packageOnly, 1), "collections"):
+        return 3
+
+    if packageWithGeneric.length != 2 ||
+        !String.streq(nameAt(packageWithGeneric, 0), "xlang") ||
+        !String.streq(nameAt(packageWithGeneric, 1), "collections"):
+        return 4
+
+    if typePath.length != 1 || !String.streq(nameAt(typePath, 0), "Map?I..D~$Entry"):
+        return 5
+
+    if completeTypePath.length != 1 ||
+        !String.streq(nameAt(completeTypePath, 0), "Map?I..D~$Entry?I..D~"):
+        return 6
+
+    if qualifiedPath.length != 3 || !String.streq(nameAt(qualifiedPath, 0), "xlang") ||
+        !String.streq(nameAt(qualifiedPath, 1), "collections") ||
+        !String.streq(nameAt(qualifiedPath, 2), "Map?I..D~$Entry"):
+        return 7
+
+    if completeQualifiedPath.length != 3 ||
+        !String.streq(nameAt(completeQualifiedPath, 0), "xlang") ||
+        !String.streq(nameAt(completeQualifiedPath, 1), "collections") ||
+        !String.streq(nameAt(completeQualifiedPath, 2), "Map?I..D~$Entry?I..D~"):
+        return 8
+
+    return 0
 }
 
 
@@ -195,6 +296,68 @@ private fun nestedGenericManglingTest() -> int
 
     if !hasMangling(map, "Map?Key..List?Value~~"):
         return 2
+
+    return 0
+}
+
+
+private fun pointerDemanglingTest() -> int
+{
+    val voidPointer: pointer<NormalType> = NormalType.demangle("P")
+
+    if voidPointer == null || voidPointer.length != 1:
+        return 1
+
+    val voidType: pointer<Type> = voidPointer.getTypeArgumentRef(0)
+
+    if voidType == null || voidType.getMangling() == null ||
+        !String.streq(voidType.getMangling().getText(), "V"):
+        return 2
+
+    val intPointer: pointer<NormalType> = NormalType.demangle("P?I~")
+
+    if intPointer == null || intPointer.length != 1:
+        return 3
+
+    val intType: pointer<Type> = intPointer.getTypeArgumentRef(0)
+
+    if intType == null || intType.getMangling() == null ||
+        !String.streq(intType.getMangling().getText(), "I"):
+        return 4
+
+    return 0
+}
+
+
+private fun nestedGenericDemanglingTest() -> int
+{
+    val mangled: pointer<char> = "xlang.collections.Map?I..D~$Entry?I..D~"
+    val type: pointer<NormalType> = NormalType.demangle(mangled)
+
+    if type == null || !type.isResolved():
+        return 1
+
+    if type.getMemSize() != -1:
+        return 2
+
+    if type.length != 2:
+        return 3
+
+    val first: pointer<Type> = type.getTypeArgumentRef(0)
+    val second: pointer<Type> = type.getTypeArgumentRef(1)
+
+    if first == null || first.getMangling() == null ||
+        !String.streq(first.getMangling().getText(), "I"):
+        return 4
+
+    if second == null || second.getMangling() == null ||
+        !String.streq(second.getMangling().getText(), "D"):
+        return 5
+
+    val remangled: pointer<StringBuilder> = type.getMangling()
+
+    if remangled == null || !String.streq(remangled.getText(), mangled):
+        return 6
 
     return 0
 }

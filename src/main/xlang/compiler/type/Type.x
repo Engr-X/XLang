@@ -87,6 +87,7 @@ struct TempType
     fun toType() -> pointer<Type> = this.type
 }
 
+
 /**
  * Wraps one concrete type representation.
  *
@@ -302,7 +303,7 @@ struct Type
     static fun normalTypeFunction(host: pointer<*>) -> pointer<char>
     {
         val type: pointer<NormalType> = host as pointer<NormalType>
-        val qname: pointer<ArrayList> = type.getQName()
+        val qname: pointer<ArrayList> = type.getRawQName()
         val typeName: pointer<char> = ParserUtil.qnameToString(qname).getText()
 
         return if String.streq(typeName, "xlang.primary.bool"):
@@ -468,7 +469,7 @@ struct Type
             return false
 
         val type: pointer<NormalType> = this.host as pointer<NormalType>
-        val qname: pointer<ArrayList> = type.getQName()
+        val qname: pointer<ArrayList> = type.getRawQName()
         val typeName: pointer<char> = ParserUtil.qnameToString(qname).getText()
 
         return String.streq(typeName, "xlang.primary.void") ||
