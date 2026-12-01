@@ -303,8 +303,7 @@ struct Type
     static fun normalTypeFunction(host: pointer<*>) -> pointer<char>
     {
         val type: pointer<NormalType> = host as pointer<NormalType>
-        val qname: pointer<ArrayList> = type.getRawQName()
-        val typeName: pointer<char> = ParserUtil.qnameToString(qname).getText()
+        val typeName: pointer<char> = type.toString().getText()
 
         return if String.streq(typeName, "xlang.primary.bool"):
             "toBool"
@@ -469,8 +468,7 @@ struct Type
             return false
 
         val type: pointer<NormalType> = this.host as pointer<NormalType>
-        val qname: pointer<ArrayList> = type.getRawQName()
-        val typeName: pointer<char> = ParserUtil.qnameToString(qname).getText()
+        val typeName: pointer<char> = type.toString().getText()
 
         return String.streq(typeName, "xlang.primary.void") ||
             String.streq(typeName, "xlang.primary.bool") ||

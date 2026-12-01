@@ -256,7 +256,7 @@ private fun unresolvedIdentifierTypeTest() -> int
     if !String.streq(normalType.toString().getText(), "ArrayList"):
         return 5
 
-    if normalType.getMemSize() != 0:
+    if normalType.getMemSize() != -1:
         return 6
 
     return 0
@@ -421,7 +421,7 @@ private fun pointerBlobTypeTest() -> int
     if pointerType == null:
         return 2
 
-    if pointerType.isResolved() || pointerType.getMemSize() != 0:
+    if pointerType.isResolved() || pointerType.getMemSize() != -1:
         return 3
 
     if pointerType.length != 1:
