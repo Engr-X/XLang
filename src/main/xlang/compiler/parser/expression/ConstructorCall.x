@@ -81,7 +81,7 @@ struct ConstructorCall
     constructor(host: pointer<char>)
     {
         this.host = String.strdup(host)
-        this.arguments = new ArrayList(sizeof(pointer<Expression>))
+        this.arguments = new ArrayList(sizeof(Expression))
         this.extraTokens = new ArrayList(sizeof(Token))
     }
 
@@ -115,7 +115,7 @@ struct ConstructorCall
     fun addArgument(argument: pointer<Expression>) -> pointer<ConstructorCall>
     {
         if argument != null:
-            this.arguments.push(argument.ref)
+            this.arguments.push(argument)
 
         return this
     }
@@ -207,15 +207,8 @@ struct ConstructorCall
      * @return                  a pointer to the argument expression, or {@code null} if the
      *                          corresponding slot is invalid
      */
-    fun getArgument(index: int) -> pointer<Expression>
-    {
-        val slot: pointer<pointer<Expression>> = this.arguments.get(index) as pointer<pointer<Expression>>
-
-        if slot == null:
-            return null
-
-        return slot.deref
-    }
+    fun getArgument(index: int) -> pointer<Expression> =
+        this.arguments.get(index) as pointer<Expression>
 
 
     /**

@@ -516,12 +516,7 @@ struct NormalType
 
 
     /**
-     * Collects source tokens owned by this NormalType and its direct normal-type arguments.
-     *
-     * This NormalType owns only the tokens for its own layer, such as the type name
-     * and delimiters like `<`, `,` and `>`. Each direct normal-type argument
-     * contributes only the tokens owned by its own layer. The merged list is
-     * sorted by source position before it is returned.
+     * Collects source tokens owned by this NormalType and all type arguments.
      *
      * @return                  all source tokens belonging to this NormalType tree
      */
@@ -534,16 +529,10 @@ struct NormalType
             val typeArgument: pointer<Type> =
                 this.typeArguments.get(i) as pointer<Type>
 
-            if typeArgument == null || typeArgument.getKind() != Type.NORMAL_KIND:
+            if typeArgument == null:
                 continue
 
-            val normalType: pointer<NormalType> =
-                typeArgument.getHost() as pointer<NormalType>
-            val tokens: pointer<ArrayList> =
-                if normalType == null:
-                    null
-                else:
-                    normalType.getOwnToken()
+            val tokens: pointer<ArrayList> = typeArgument.getAllTokens()
 
             if tokens != null:
                 result.pushAll(tokens)

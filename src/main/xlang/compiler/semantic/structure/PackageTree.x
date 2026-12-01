@@ -231,86 +231,66 @@ struct PackageTree
     private fun collectPaths(
         node: pointer<PackageNode>,
         current: pointer<ArrayList>,
-        currentPath: pointer<ArrayList>,
         paths: pointer<HashMap>
     )
     {
-        if node == null || current == null || currentPath == null || paths == null:
+        if node == null || current == null || paths == null:
             return
 
-        val entries: pointer<ArrayList> = node.getChildren()
+        val children: pointer<ArrayList> = node.getChildren()
 
-        if entries == null:
+        if children == null:
             return
 
-        for (var i: int = 0; i < entries.length; i++):
+        for (var i: int = 0; i < children.length; i++):
         {
-            val entry: pointer<MapEntry> = entries.get(i) as pointer<MapEntry>
+            val child: pointer<PackageNode> =
+                children.get(i) as pointer<PackageNode>
 
-            if entry == null || entry.key == null:
+            if child == null || child.getOwnName() == null:
                 continue
 
-            val name: pointer<char> = entry.key as pointer<char>
-            val children: pointer<ArrayList> = entry.value as pointer<ArrayList>
+            val isType: bool = child.isProgram() || child.isSubProgram() ||
+                child.isImportedProgram() || child.isSubImportedProgram()
 
-            if children == null:
+            if !child.isPackage() && !isType:
                 continue
 
+            val name: pointer<char> = child.getOwnName()
             current.push(name.ref)
 
-            for (var j: int = 0; j < children.length; j++):
+            if isType:
             {
-                val child: pointer<PackageNode> =
-                    children.get(j) as pointer<PackageNode>
+                val path: pointer<StringBuilder> = new StringBuilder()
 
-                if child == null:
-                    continue
-
-                val isType: bool = child.isProgram() || child.isSubProgram() ||
-                    child.isImportedProgram() || child.isSubImportedProgram()
-
-                if !child.isPackage() && !isType:
-                    continue
-
-                currentPath.push(child)
-
-                if isType:
+                for (var j: int = 0; j < current.length; j++):
                 {
-                    val path: pointer<StringBuilder> = new StringBuilder()
+                    val part: pointer<pointer<char>> =
+                        current.get(j) as pointer<pointer<char>>
 
-                    for (var k: int = 0; k < current.length; k++):
-                    {
-                        val part: pointer<pointer<char>> =
-                            current.get(k) as pointer<pointer<char>>
+                    if part == null || part.deref == null:
+                        continue
 
-                        if part == null || part.deref == null:
-                            continue
+                    if path.length > 0:
+                        path.append('.')
 
-                        if path.length > 0:
-                            path.append('.')
-
-                        path.append(part.deref)
-                    }
-
-                    val pathText: pointer<char> = path.getText()
-                    var pathNodes: pointer<ArrayList> =
-                        paths.get(pathText) as pointer<ArrayList>
-
-                    if pathNodes == null:
-                    {
-                        pathNodes = new ArrayList(sizeof(PackageNode))
-                        paths.put(pathText, pathNodes)
-                    }
-
-                    val currentNode: pointer<PackageNode> =
-                        currentPath.get(currentPath.length - 1) as pointer<PackageNode>
-                    pathNodes.push(currentNode)
+                    path.append(part.deref)
                 }
 
-                this.collectPaths(child, current, currentPath, paths)
-                currentPath.pop()
+                val pathText: pointer<char> = path.getText()
+                var pathNodes: pointer<ArrayList> =
+                    paths.get(pathText) as pointer<ArrayList>
+
+                if pathNodes == null:
+                {
+                    pathNodes = new ArrayList(sizeof(PackageNode))
+                    paths.put(pathText, pathNodes)
+                }
+
+                pathNodes.push(child)
             }
 
+            this.collectPaths(child, current, paths)
             current.pop()
         }
     }
@@ -322,10 +302,8 @@ struct PackageTree
             new HashMap(packagePathEq, String.strHash)
         val current: pointer<ArrayList> =
             new ArrayList(sizeof(pointer<char>))
-        val currentPath: pointer<ArrayList> =
-            new ArrayList(sizeof(PackageNode))
 
-        this.collectPaths(this.root, current, currentPath, paths)
+        this.collectPaths(this.root, current, paths)
         return paths
     }
 

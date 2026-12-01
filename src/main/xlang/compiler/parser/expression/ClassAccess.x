@@ -73,7 +73,7 @@ struct ClassAccess
     {
         this.host = host
         this.className = String.strdup(className)
-        this.arguments = new ArrayList(sizeof(pointer<Expression>))
+        this.arguments = new ArrayList(sizeof(Expression))
         this.extraTokens = new ArrayList(sizeof(Token))
     }
 
@@ -87,7 +87,7 @@ struct ClassAccess
     fun addArgument(argument: pointer<Expression>) -> pointer<ClassAccess>
     {
         if argument != null:
-            this.arguments.push(argument.ref)
+            this.arguments.push(argument)
 
         return this
     }
@@ -149,13 +149,8 @@ struct ClassAccess
      * @param index             the zero-based argument index
      * @return                  the referenced argument, or null if absent
      */
-    fun getArgument(index: int) -> pointer<Expression>
-    {
-        val slot: pointer<pointer<Expression>> =
-            this.arguments.get(index) as pointer<pointer<Expression>>
-
-        return if slot == null: null else: slot.deref
-    }
+    fun getArgument(index: int) -> pointer<Expression> =
+        this.arguments.get(index) as pointer<Expression>
 
 
     /**

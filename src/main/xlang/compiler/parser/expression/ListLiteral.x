@@ -45,7 +45,7 @@ struct ListLiteral
     /**
      * The ordered collection of expressions contained in this list literal.
      *
-     * <p>Each entry is stored as a pointer to an {@code Expression}.
+     * <p>Each entry stores an {@code Expression} value.
      */
     private var list: pointer<ArrayList>
 
@@ -65,7 +65,7 @@ struct ListLiteral
      */
     constructor()
     {
-        this.list = new ArrayList(sizeof(pointer<Expression>))
+        this.list = new ArrayList(sizeof(Expression))
         this.extraTokens = new ArrayList(sizeof(Token))
     }
 
@@ -88,8 +88,7 @@ struct ListLiteral
     /**
      * Appends an expression to this list literal.
      *
-     * <p>The expression pointer is stored in the internal list and the
-     * expression itself is not copied.
+     * <p>The expression value is copied into the internal list.
      *
      * @param expression        a pointer to the expression to append
      *
@@ -97,7 +96,7 @@ struct ListLiteral
      */
     fun addExpression(expression: pointer<Expression>) -> pointer<ListLiteral>
     {
-        this.list.push(expression.ref)
+        this.list.push(expression)
         return this
     }
 
@@ -179,12 +178,11 @@ struct ListLiteral
 
         for (var i = 0; i < this.list.length; i++):
         {
-            val slot: pointer<pointer<Expression>> = this.list.get(i) as pointer<pointer<Expression>>
+            val expression: pointer<Expression> = this.list.get(i) as pointer<Expression>
 
-            if slot == null || slot.deref == null:
+            if expression == null:
                 continue
 
-            val expression: pointer<Expression> = slot.deref
             val tokens: pointer<ArrayList> = expression.getAllTokens()
 
             if tokens == null:

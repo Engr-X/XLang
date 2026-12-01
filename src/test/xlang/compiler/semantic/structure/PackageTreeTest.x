@@ -138,6 +138,7 @@ private fun registerImportsTest() -> int
 
     val imports: pointer<Imports> = new Imports()
     imports.push(outer)
+    val storedOuter: pointer<ImportAPI> = imports.get(0)
 
     val tree: pointer<PackageTree> = new PackageTree()
     tree.registerImports(imports)
@@ -151,7 +152,7 @@ private fun registerImportsTest() -> int
     if outerNode == null || !outerNode.isImportedProgram():
         return 1
 
-    if outer.getNode() != outerNode:
+    if storedOuter == null || storedOuter.getNode() != outerNode:
         return 2
 
     val innerNode: pointer<PackageNode> = outerNode.getSubImport("Inner")
@@ -159,7 +160,8 @@ private fun registerImportsTest() -> int
     if innerNode == null || !innerNode.isSubImportedProgram():
         return 3
 
-    return if inner.getNode() == innerNode: 0 else: 4
+    val storedInner: pointer<ImportAPI> = storedOuter.inner(0)
+    return if storedInner != null && storedInner.getNode() == innerNode: 0 else: 4
 }
 
 

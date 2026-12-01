@@ -320,7 +320,7 @@ private fun typeTempParserTest() -> int =
         Parser.TYPE_TEMP_PARSER,
         "int",
         false,
-        "int.xlang.primary",
+        "xlang.primary.int",
         tempTypeText)
 
 
@@ -434,7 +434,7 @@ private fun functionParamParserTest() -> int =
         Parser.FUNCTION_PARAM_PARSER,
         "value: int",
         false,
-        "value: int.xlang.primary",
+        "value: xlang.primary.int",
         functionParamText)
 
 
@@ -443,7 +443,7 @@ private fun functionParamsParserTest() -> int =
         Parser.FUNCTION_PARAMS_PARSER,
         "left: int, right: int",
         false,
-        "left: int.xlang.primary, right: int.xlang.primary",
+        "left: xlang.primary.int, right: xlang.primary.int",
         functionParamsText)
 
 
@@ -452,7 +452,7 @@ private fun fieldParserTest() -> int =
         Parser.FIELD_PARSER,
         "val value: int = 1\n",
         true,
-        "val value: int.xlang.primary = 1",
+        "val value: xlang.primary.int = 1",
         fieldText)
 
 
@@ -461,7 +461,7 @@ private fun functionParserTest() -> int =
         Parser.FUNCTION_PARSER,
         "fun value(arg: int) -> int = arg\n",
         true,
-        "fun value(arg: int.xlang.primary) -> int.xlang.primary = arg",
+        "fun value(arg: xlang.primary.int) -> xlang.primary.int = arg",
         functionText)
 
 
@@ -470,7 +470,7 @@ private fun structConstructorParserTest() -> int =
         Parser.STRUCT_CONSTRUCTOR_PARSER,
         "constructor(arg: int): arg\n",
         true,
-        "constructor(arg: int.xlang.primary) = arg",
+        "constructor(arg: xlang.primary.int) = arg",
         structConstructorText)
 
 
@@ -479,7 +479,7 @@ private fun memberParserTest() -> int =
         Parser.MEMBER_PARSER,
         "val value: int = 1\n",
         true,
-        "val value: int.xlang.primary = 1",
+        "val value: xlang.primary.int = 1",
         memberText)
 
 
@@ -488,7 +488,7 @@ private fun structParserTest() -> int =
         Parser.STRUCT_PARSER,
         "struct Box {\nval value: int = 1\n}\n",
         true,
-        "struct Box {\nval value: int.xlang.primary = 1\n}",
+        "struct Box {\nval value: xlang.primary.int = 1\n}",
         structText)
 
 
@@ -508,7 +508,7 @@ private fun variableDefineParserTest() -> int
 
     return if builderEquals(
         variable.toString(),
-        "val value: int.xlang.primary = 1"):
+        "val value: xlang.primary.int = 1"):
             0
         else:
             2
@@ -538,7 +538,7 @@ private fun variableDefinesParserTest() -> int =
         Parser.STATEMENT_PARSER,
         "val first = 1, second: int = 2\n",
         true,
-        "val first = 1,\nval second: int.xlang.primary = 2,\n",
+        "val first = 1,\nval second: xlang.primary.int = 2,\n",
         statementText)
 
 

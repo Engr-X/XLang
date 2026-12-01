@@ -838,7 +838,7 @@ private fun makeSizeOf(results: pointer<ArrayList>) -> pointer<*>
 private fun unwrapExpressionList(results: pointer<ArrayList>, index: int) -> pointer<ArrayList>
 {
     val parsedExpressions: pointer<ArrayList> = getContainerValue(results, index) as pointer<ArrayList>
-    val expressions: pointer<ArrayList> = new ArrayList(sizeof(pointer<Expression>))
+    val expressions: pointer<ArrayList> = new ArrayList(sizeof(Expression))
 
     if parsedExpressions == null:
         return expressions
@@ -848,7 +848,7 @@ private fun unwrapExpressionList(results: pointer<ArrayList>, index: int) -> poi
         val expression: pointer<Expression> = getContainerValue(parsedExpressions, i) as pointer<Expression>
 
         if expression != null:
-            expressions.push(expression.ref)
+            expressions.push(expression)
     }
 
     return expressions

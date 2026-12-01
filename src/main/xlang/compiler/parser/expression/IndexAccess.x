@@ -82,7 +82,7 @@ struct IndexAccess
         this.extraTokens = new ArrayList(sizeof(Token))
 
         if indices == null:
-            this.indices = new ArrayList(sizeof(pointer<Expression>))
+            this.indices = new ArrayList(sizeof(Expression))
         else:
         {
             this.indices = indices.getList()
@@ -94,8 +94,7 @@ struct IndexAccess
     /**
      * Appends an index expression to this index access.
      *
-     * <p>The expression pointer is stored in the internal index list and the
-     * expression itself is not copied.
+     * <p>The expression value is copied into the internal index list.
      *
      * @param index             a pointer to the index expression to append
      *
@@ -103,7 +102,7 @@ struct IndexAccess
      */
     fun addIndex(index: pointer<Expression>) -> pointer<IndexAccess>
     {
-        this.indices.push(index.ref)
+        this.indices.push(index)
         return this
     }
 
@@ -147,14 +146,7 @@ struct IndexAccess
      *                          does not contain a valid expression pointer
      */
     fun getIndex(index: int) -> pointer<Expression>
-    {
-        val slot: pointer<pointer<Expression>> = this.indices.get(index) as pointer<pointer<Expression>>
-
-        if slot == null:
-            return null
-
-        return slot.deref
-    }
+        = this.indices.get(index) as pointer<Expression>
 
 
     /**

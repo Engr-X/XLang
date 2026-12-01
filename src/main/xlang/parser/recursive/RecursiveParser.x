@@ -247,15 +247,22 @@ struct RecursiveParser
         if expression == null:
             return ParserUtil.internalErrorParseResult(fromToken)
 
-        var result: pointer<ParserResult> =
-            if expression.isAtom():
-                Parsing.parseAtom(expression.getAtomRule(), parseTokens, fromToken)
-            elif expression.isSelect():
-                this.parseSelect(expression.getSelectRule(), parseTokens, fromToken)
-            elif expression.isSequence():
-                this.parseSequence(expression.getSequenceRule(), parseTokens, fromToken)
-            else:
-                ParserUtil.internalErrorParseResult(fromToken)
+        var result: pointer<ParserResult> = null
+
+        if expression.isAtom():
+        {
+            val atom: pointer<RuleAtom> = expression.getAtomRule()
+            result = Parsing.parseAtom(atom, parseTokens, fromToken)
+
+            if result != null && !result.hasError():
+                this.atoms.push(atom)
+        }
+        elif expression.isSelect():
+            result = this.parseSelect(expression.getSelectRule(), parseTokens, fromToken)
+        elif expression.isSequence():
+            result = this.parseSequence(expression.getSequenceRule(), parseTokens, fromToken)
+        else:
+            result = ParserUtil.internalErrorParseResult(fromToken)
 
         if result == null || result.hasError():
             return result

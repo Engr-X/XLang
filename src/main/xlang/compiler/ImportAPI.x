@@ -80,7 +80,11 @@ struct ImportAPI
         {
             val name: pointer<pointer<char>> =
                 names.get(names.length - 1) as pointer<pointer<char>>
-            this.bodyName = if name == null: null else: name.deref
+
+            if name == null:
+                this.bodyName = null
+            else:
+                this.bodyName = name.deref
         }
 
         this.functionRegistry = new MemberRegistry(null)

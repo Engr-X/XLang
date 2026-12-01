@@ -106,6 +106,9 @@ struct FieldAccess
     }
 
 
+    fun getHost() -> pointer<Expression> = this.host
+
+
     /**
      * Returns all tokens associated with this field-access expression.
      *

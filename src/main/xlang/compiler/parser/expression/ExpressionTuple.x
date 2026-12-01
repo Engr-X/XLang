@@ -66,7 +66,7 @@ struct ExpressionTuple
      */
     constructor()
     {
-        this.list = new ArrayList(sizeof(pointer<Expression>))
+        this.list = new ArrayList(sizeof(Expression))
         this.extraTokens = new ArrayList(sizeof(Token))
     }
 
@@ -98,7 +98,7 @@ struct ExpressionTuple
      */
     fun addExpression(expression: pointer<Expression>) -> pointer<ExpressionTuple>
     {
-        this.list.push(expression.ref)
+        this.list.push(expression)
         return this
     }
 
@@ -180,12 +180,11 @@ struct ExpressionTuple
 
         for (var i = 0; i < this.list.length; i++):
         {
-            val slot: pointer<pointer<Expression>> = this.list.get(i) as pointer<pointer<Expression>>
+            val expression: pointer<Expression> = this.list.get(i) as pointer<Expression>
 
-            if slot == null || slot.deref == null:
+            if expression == null:
                 continue
 
-            val expression: pointer<Expression> = slot.deref
             val tokens: pointer<ArrayList> = expression.getAllTokens()
 
             if tokens == null:
