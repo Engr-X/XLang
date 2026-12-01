@@ -3,8 +3,6 @@ package xlang.compiler.semantic
 
 import xlang.compiler.parser.program.Struct
 import xlang.compiler.parser.program.PackageDeclaration
-import xlang.compiler.type.NormalType
-import xlang.compiler.type.Type
 import xlang.test.TestCase
 import xlang.test.TestGroup
 import xlang.test.TestUnion
@@ -25,35 +23,18 @@ fun genTest() -> pointer<TestGroup>
         null))
     result.addTestUnion(new TestUnion(
         TestCase.TYPE,
-        new TestCase("nestedGenericName", nestedGenericNameTest),
+        new TestCase("nestedName", nestedNameTest),
         null))
-    return result
-}
-
-
-private fun makeTypes(first: pointer<NormalType>, second: pointer<NormalType>) -> pointer<ArrayList>
-{
-    val result: pointer<ArrayList> = new ArrayList(sizeof(Type))
-
-    if first != null:
-        result.push(Type.fromNormal(first))
-
-    if second != null:
-        result.push(Type.fromNormal(second))
-
     return result
 }
 
 
 private fun makeProgram(
     packageName: pointer<ArrayList>,
-    name: pointer<char>,
-    first: pointer<NormalType>,
-    second: pointer<NormalType>
+    name: pointer<char>
 ) -> pointer<NormalizedProgram>
 {
     val body: pointer<Struct> = new Struct(name, null)
-    body.setTypes(makeTypes(first, second))
     val packageDeclaration: pointer<PackageDeclaration> = if packageName == null:
             null
         else:
@@ -77,8 +58,8 @@ private fun buildNameTest() -> int
     val packageName: pointer<ArrayList> = new ArrayList(sizeof(pointer<char>))
     val xlangName: pointer<char> = "xlang"
     packageName.push(xlangName.ref)
-    val list: pointer<NormalizedProgram> = makeProgram(packageName, "List", NormalType.intType(), null)
-    val node: pointer<NormalizedProgram> = makeProgram(packageName, "Node", NormalType.intType(), null)
+    val list: pointer<NormalizedProgram> = makeProgram(packageName, "List")
+    val node: pointer<NormalizedProgram> = makeProgram(packageName, "Node")
     list.addChild(node.setParent(list))
 
     val ownName: pointer<ArrayList> = node.buildName(false, false, false)
@@ -94,41 +75,33 @@ private fun buildNameTest() -> int
     if packageOnly.length != 1 || !String.streq(nameAt(packageOnly, 0), "xlang"):
         return 2
 
-    if typePath.length != 1 || !String.streq(nameAt(typePath, 0), "List?I~$Node"):
+    if typePath.length != 1 || !String.streq(nameAt(typePath, 0), "List$Node"):
         return 3
 
-    if fullTypePath.length != 1 || !String.streq(nameAt(fullTypePath, 0), "List?I~$Node?I~"):
+    if fullTypePath.length != 1 || !String.streq(nameAt(fullTypePath, 0), "List$Node"):
         return 4
 
     if qualifiedPath.length != 2 || !String.streq(nameAt(qualifiedPath, 0), "xlang") ||
-        !String.streq(nameAt(qualifiedPath, 1), "List?I~$Node"):
+        !String.streq(nameAt(qualifiedPath, 1), "List$Node"):
         return 5
 
     if qualifiedFullPath.length != 2 || !String.streq(nameAt(qualifiedFullPath, 0), "xlang") ||
-        !String.streq(nameAt(qualifiedFullPath, 1), "List?I~$Node?I~"):
+        !String.streq(nameAt(qualifiedFullPath, 1), "List$Node"):
         return 6
 
     return 0
 }
 
 
-private fun nestedGenericNameTest() -> int
+private fun nestedNameTest() -> int
 {
     val packageName: pointer<ArrayList> = new ArrayList(sizeof(pointer<char>))
     val xlangName: pointer<char> = "xlang"
     val collectionsName: pointer<char> = "collections"
     packageName.push(xlangName.ref)
     packageName.push(collectionsName.ref)
-    val map: pointer<NormalizedProgram> = makeProgram(
-        packageName,
-        "Map",
-        NormalType.intType(),
-        NormalType.doubleType())
-    val entry: pointer<NormalizedProgram> = makeProgram(
-        packageName,
-        "Entry",
-        NormalType.intType(),
-        NormalType.doubleType())
+    val map: pointer<NormalizedProgram> = makeProgram(packageName, "Map")
+    val entry: pointer<NormalizedProgram> = makeProgram(packageName, "Entry")
     map.addChild(entry.setParent(map))
 
     val withoutCurrentGeneric: pointer<ArrayList> = entry.buildName(true, true, false)
@@ -137,12 +110,12 @@ private fun nestedGenericNameTest() -> int
     if withoutCurrentGeneric.length != 3 ||
         !String.streq(nameAt(withoutCurrentGeneric, 0), "xlang") ||
         !String.streq(nameAt(withoutCurrentGeneric, 1), "collections") ||
-        !String.streq(nameAt(withoutCurrentGeneric, 2), "Map?I..D~$Entry"):
+        !String.streq(nameAt(withoutCurrentGeneric, 2), "Map$Entry"):
         return 1
 
     if complete.length != 3 || !String.streq(nameAt(complete, 0), "xlang") ||
         !String.streq(nameAt(complete, 1), "collections") ||
-        !String.streq(nameAt(complete, 2), "Map?I..D~$Entry?I..D~"):
+        !String.streq(nameAt(complete, 2), "Map$Entry"):
         return 2
 
     return 0

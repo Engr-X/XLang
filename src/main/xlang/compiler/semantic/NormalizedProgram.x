@@ -357,10 +357,19 @@ struct NormalizedProgram
      * package tree.</p>
      */
     private var packageNode: pointer<PackageNode>
-
+    
+    /**
+     * Stores the cached name strings of this program.
+     *
+     * The cache is represented as an ArrayList containing up to eight
+     * string pointers, corresponding to different combinations of
+     * package, enclosing class, and generic name components.
+     *
+     * Each entry stores a previously constructed null-terminated name.
+     *
+     * @note                    Cache entries are populated lazily by getName.
+     */
     private var nameCache: pointer<ArrayList>
-
-    private var fullPath: pointer<ArrayList>
 
     /**
      * Creates a normalized program from the specified top-level program
@@ -444,8 +453,6 @@ struct NormalizedProgram
 
         for (var i: int = 0; i < 8; i++):
             this.nameCache.push(emptyName.ref)
-
-        this.fullPath = null
     }
 
 

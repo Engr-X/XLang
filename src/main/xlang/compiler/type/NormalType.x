@@ -307,14 +307,10 @@ struct NormalType
             val generic: pointer<pointer<char>> =
                 generics.get(i) as pointer<pointer<char>>
 
-            putln(generic.deref)
             val type: pointer<NormalType> = if generic == null:
                     null
                 else:
                     NormalType.demangle(generic.deref)
-
-
-
 
             if type == null:
                 return null
@@ -935,7 +931,13 @@ struct NormalType
         if !this.isResolved():
             return null
 
-        val result: pointer<StringBuilder> = this.toString()
+        val result: pointer<StringBuilder> = ParserUtil.qnameToString(
+            NormalType.buildName(
+                this.packagePath,
+                this.classPath,
+                true,
+                true,
+                false))
         val genericMangling: pointer<StringBuilder> = this.constructGenericMangling()
 
         if result.length <= 0 || genericMangling == null:
@@ -973,7 +975,13 @@ struct NormalType
      */
     fun getMangling() -> pointer<StringBuilder>
     {
-        val qualifiedName: pointer<StringBuilder> = this.toString()
+        val qualifiedName: pointer<StringBuilder> = ParserUtil.qnameToString(
+            NormalType.buildName(
+                this.packagePath,
+                this.classPath,
+                true,
+                true,
+                false))
         val qualifiedNameText: pointer<char> = qualifiedName.getText()
 
         return if String.streq(qualifiedNameText, "xlang.primary.void"):
@@ -1051,24 +1059,44 @@ struct NormalType
 
 
     /**
-     * Builds the textual representation of this type.
+     * Builds a human-readable representation of this type.
      *
-     * The returned string contains the simple type name followed by the package
-     * name, separated by a dot.
+     * For example, a nested generic type is represented as
+     * {@code com.wangdi.Map$Entry<xlang.primary.int, xlang.primary.double>}.
      *
-     * For example, a NormalType with type name `int` and package name `xlang.primary`
-     * is represented as:
-     *     int.xlang.primary
-     *
-     * @return                  string builder containing the textual type representation
+     * @return                  string builder containing the readable type name
      */
-    fun toString() -> pointer<StringBuilder> = ParserUtil.qnameToString(
-        NormalType.buildName(
-            this.packagePath,
-            this.classPath,
-            true,
-            true,
-            true))
+    fun toString() -> pointer<StringBuilder>
+    {
+        val result: pointer<StringBuilder> = if this.isResolved:
+                ParserUtil.qnameToString(NormalType.buildName(
+                    this.packagePath,
+                    this.classPath,
+                    true,
+                    true,
+                    false))
+            else:
+                ParserUtil.qnameToString(this.rawQName)
+
+        if this.length <= 0:
+            return result
+
+        result.append('<')
+
+        for (var i: int = 0; i < this.length; i++):
+        {
+            if i > 0:
+                result.append(", ")
+
+            val typeArgument: pointer<Type> = this.getTypeArgumentRef(i)
+
+            if typeArgument != null:
+                result.append(typeArgument.toString())
+        }
+
+        result.append('>')
+        return result
+    }
 
 
     /**
