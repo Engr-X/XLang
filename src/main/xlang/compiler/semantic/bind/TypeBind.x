@@ -15,7 +15,6 @@ import xlang.compiler.parser.expression.IndexAccess
 import xlang.compiler.parser.expression.ListLiteral
 import xlang.compiler.parser.expression.MethodAccess
 import xlang.compiler.parser.expression.TypeCast
-import xlang.compiler.parser.expression.intrisic.SizeOf
 import xlang.compiler.parser.statement.ElseStatement
 import xlang.compiler.parser.statement.ExprListStatement
 import xlang.compiler.parser.statement.ExprStatement
@@ -25,23 +24,14 @@ import xlang.compiler.parser.statement.Statement
 import xlang.compiler.parser.statement.VariableDefine
 import xlang.compiler.parser.statement.VariableDefines
 import xlang.compiler.parser.statement.WhileStatement
+import xlang.compiler.parser.stmtexpr.Block
+import xlang.compiler.parser.stmtexpr.IfElseExpression
+import xlang.compiler.parser.stmtexpr.IfExpression
 import xlang.compiler.type.Type
 import xlang.util.ArrayList
 
 
 // expression type binds
-
-private fun sizeofTypeBind(sizeofFunction: pointer<SizeOf>, cache: pointer<TypeResolveCache>)
-{
-    if sizeofFunction == null || cache == null:
-        return
-
-    val targetType: pointer<Type> = sizeofFunction.getTargetType()
-
-    if targetType != null:
-        TypeResolver.typeBind(targetType, cache)
-}
-
 
 private fun assignmentTypeBind(assignment: pointer<Assignment>, cache: pointer<TypeResolveCache>)
 {
@@ -108,6 +98,10 @@ private fun expressionTypeBind(expr: pointer<Expression>, cache: pointer<TypeRes
         assignmentTypeBind(root as pointer<Assignment>, cache)
     elif kind == Expression.CONSTRUCTOR_CALL_KIND:
         constructorCallTypeBind(root as pointer<ConstructorCall>, cache)
+    elif kind == Expression.BLOCK_EXPR_KIND:
+        blockTypeBind(root as pointer<Block>, cache)
+    elif kind == Expression.IFELSE_BRANCH_KIND:
+        ifElseExpressionTypeBind(root as pointer<IfElseExpression>, cache)
     else:
         pass
 }
@@ -209,7 +203,9 @@ private fun typeCastTypeBind(
     if typeCast == null || cache == null:
         return
 
-    val targetType: pointer<Type> = typeCast.getTargetType()
+    expressionTypeBind(typeCast.getExpression(), cache)
+
+    val targetType: pointer<Type> = typeCast.getTargetTypeRef()
 
     if targetType != null:
         TypeResolver.typeBind(targetType, cache)
@@ -443,6 +439,78 @@ private fun selectiveImportTypeBind(
             if parameterType != null:
                 TypeResolver.typeBind(parameterType, cache)
         }
+    }
+}
+
+
+// expr statement bind
+private fun blockTypeBind(block: pointer<Block>, cache: pointer<TypeResolveCache>)
+{
+    if block == null || cache == null:
+        return
+
+    val statements: pointer<ArrayList> = block.getStatements()
+
+    for (var i: int = 0; statements != null && i < statements.length; i++):
+    {
+        val statement: pointer<Statement> = statements.get(i) as pointer<Statement>
+
+        if statement != null:
+            statementTypeBind(statement, cache)
+    }
+}
+
+
+private fun ifElseExpressionTypeBind(
+    ifElseExpression: pointer<IfElseExpression>,
+    cache: pointer<TypeResolveCache>
+)
+{
+    if ifElseExpression == null || cache == null:
+        return
+
+    expressionTypeBind(ifElseExpression.getCondition(), cache)
+
+    val ifStatements: pointer<ArrayList> = ifElseExpression.getIfStatements()
+
+    for (var i: int = 0; ifStatements != null && i < ifStatements.length; i++):
+    {
+        val statement: pointer<Statement> = ifStatements.get(i) as pointer<Statement>
+
+        if statement != null:
+            statementTypeBind(statement, cache)
+    }
+
+    val elseStatements: pointer<ArrayList> = ifElseExpression.getElseStatements()
+
+    for (var i: int = 0; elseStatements != null && i < elseStatements.length; i++):
+    {
+        val statement: pointer<Statement> = elseStatements.get(i) as pointer<Statement>
+
+        if statement != null:
+            statementTypeBind(statement, cache)
+    }
+}
+
+
+private fun ifExpressionTypeBind(
+    ifExpression: pointer<IfExpression>,
+    cache: pointer<TypeResolveCache>
+)
+{
+    if ifExpression == null || cache == null:
+        return
+
+    expressionTypeBind(ifExpression.getCondition(), cache)
+
+    val statements: pointer<ArrayList> = ifExpression.getStatements()
+
+    for (var i: int = 0; statements != null && i < statements.length; i++):
+    {
+        val statement: pointer<Statement> = statements.get(i) as pointer<Statement>
+
+        if statement != null:
+            statementTypeBind(statement, cache)
     }
 }
 

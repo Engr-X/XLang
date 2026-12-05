@@ -157,6 +157,14 @@ struct TypeCast
 
 
     /**
+     * Returns the target type stored by this cast without cloning it.
+     *
+     * @return                  the target type owned by this cast
+     */
+    fun getTargetTypeRef() -> pointer<Type> = this.targetType
+
+
+    /**
      * Returns a copy of the target type associated with this cast.
      *
      * <p>If no target type is currently stored, this method returns
