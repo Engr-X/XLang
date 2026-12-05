@@ -16,9 +16,20 @@ import xlang.compiler.parser.expression.ListLiteral
 import xlang.compiler.parser.expression.MethodAccess
 import xlang.compiler.parser.expression.TypeCast
 import xlang.compiler.parser.expression.intrisic.SizeOf
+import xlang.compiler.parser.statement.ElseStatement
+import xlang.compiler.parser.statement.ExprListStatement
+import xlang.compiler.parser.statement.ExprStatement
+import xlang.compiler.parser.statement.ForStatement
+import xlang.compiler.parser.statement.ReturnStatement
+import xlang.compiler.parser.statement.Statement
+import xlang.compiler.parser.statement.VariableDefine
+import xlang.compiler.parser.statement.VariableDefines
+import xlang.compiler.parser.statement.WhileStatement
 import xlang.compiler.type.Type
 import xlang.util.ArrayList
 
+
+// expression type binds
 
 private fun sizeofTypeBind(sizeofFunction: pointer<SizeOf>, cache: pointer<TypeResolveCache>)
 {
@@ -205,9 +216,198 @@ private fun typeCastTypeBind(
 }
 
 
+// statement type binds
 
 
+private fun elseStatementTypeBlind(
+    elseStatement: pointer<ElseStatement>,
+    cache: pointer<TypeResolveCache>
+)
+{
+    if elseStatement == null || cache == null:
+        return
 
+    val statements: pointer<ArrayList> = elseStatement.getStatements()
+
+    for (var i: int = 0; statements != null && i < statements.length; i++):
+    {
+        val statement: pointer<Statement> = statements.get(i) as pointer<Statement>
+
+        if statement != null:
+            statementTypeBind(statement, cache)
+    }
+}
+
+
+private fun exprListStatementTypeBlind(
+    exprListStatement: pointer<ExprListStatement>,
+    cache: pointer<TypeResolveCache>
+)
+{
+    if exprListStatement == null || cache == null:
+        return
+
+    val expressions: pointer<ArrayList> = exprListStatement.getExpressions()
+
+    for (var i: int = 0; expressions != null && i < expressions.length; i++):
+    {
+        val expression: pointer<Expression> = expressions.get(i) as pointer<Expression>
+
+        if expression != null:
+            expressionTypeBind(expression, cache)
+    }
+}
+
+
+private fun exprStatementTypeBlind(
+    exprStatement: pointer<ExprStatement>,
+    cache: pointer<TypeResolveCache>
+)
+{
+    if exprStatement == null || cache == null:
+        return
+
+    expressionTypeBind(exprStatement.getExpression(), cache)
+}
+
+
+private fun forStatementTypeBlind(
+    forStatement: pointer<ForStatement>,
+    cache: pointer<TypeResolveCache>
+)
+{
+    if forStatement == null || cache == null:
+        return
+
+    statementTypeBind(forStatement.getInitStatement(), cache)
+    expressionTypeBind(forStatement.getCondition(), cache)
+    statementTypeBind(forStatement.getStepStatement(), cache)
+
+    val bodyStatements: pointer<ArrayList> = forStatement.getBodyStatements()
+
+    for (var i: int = 0; bodyStatements != null && i < bodyStatements.length; i++):
+    {
+        val statement: pointer<Statement> = bodyStatements.get(i) as pointer<Statement>
+
+        if statement != null:
+            statementTypeBind(statement, cache)
+    }
+
+    val elseStatements: pointer<ArrayList> = forStatement.getElseStatements()
+
+    for (var i: int = 0; elseStatements != null && i < elseStatements.length; i++):
+    {
+        val statement: pointer<Statement> = elseStatements.get(i) as pointer<Statement>
+
+        if statement != null:
+            statementTypeBind(statement, cache)
+    }
+}
+
+
+private fun ReturnStatementTypeBlind(
+    returnStatement: pointer<ReturnStatement>,
+    cache: pointer<TypeResolveCache>
+)
+{
+    if returnStatement == null || cache == null:
+        return
+
+    expressionTypeBind(returnStatement.getExpression(), cache)
+}
+
+
+private fun statementTypeBind(
+    statement: pointer<Statement>,
+    cache: pointer<TypeResolveCache>
+)
+{
+    if statement == null || cache == null || statement.getRoot() == null:
+        return
+
+    val kind: int = statement.getKind()
+    val root: pointer<*> = statement.getRoot()
+
+    if kind == Statement.EXPRESSION_TYPE:
+        exprStatementTypeBlind(root as pointer<ExprStatement>, cache)
+    elif kind == Statement.EXPRESSION_LIST_TYPE:
+        exprListStatementTypeBlind(root as pointer<ExprListStatement>, cache)
+    elif kind == Statement.VARIABLE_DEFINE_TYPE:
+        variableDefineTypeBind(root as pointer<VariableDefine>, cache)
+    elif kind == Statement.VARIABLE_DEFINES_TYPE:
+        variableDefinesTypeBind(root as pointer<VariableDefines>, cache)
+    elif kind == Statement.WHILE_TYPE:
+        whileStatementTypeBind(root as pointer<WhileStatement>, cache)
+    elif kind == Statement.FOR_TYPE:
+        forStatementTypeBlind(root as pointer<ForStatement>, cache)
+    elif kind == Statement.RETURN_TYPE:
+        ReturnStatementTypeBlind(root as pointer<ReturnStatement>, cache)
+}
+
+
+private fun variableDefineTypeBind(
+    variableDefine: pointer<VariableDefine>,
+    cache: pointer<TypeResolveCache>
+)
+{
+    if variableDefine == null || cache == null:
+        return
+
+    TypeResolver.typeBind(variableDefine.getDeclaredType(), cache)
+    expressionTypeBind(variableDefine.getInitialValue(), cache)
+}
+
+
+private fun variableDefinesTypeBind(
+    variableDefines: pointer<VariableDefines>,
+    cache: pointer<TypeResolveCache>
+)
+{
+    if variableDefines == null || cache == null:
+        return
+
+    val statements: pointer<ArrayList> = variableDefines.expand()
+
+    for (var i: int = 0; statements != null && i < statements.length; i++):
+    {
+        val statement: pointer<Statement> = statements.get(i) as pointer<Statement>
+
+        if statement != null:
+            statementTypeBind(statement, cache)
+    }
+}
+
+
+private fun whileStatementTypeBind(
+    whileStatement: pointer<WhileStatement>,
+    cache: pointer<TypeResolveCache>
+)
+{
+    if whileStatement == null || cache == null:
+        return
+
+    expressionTypeBind(whileStatement.getCondition(), cache)
+
+    val bodyStatements: pointer<ArrayList> = whileStatement.getBodyStatements()
+
+    for (var i: int = 0; bodyStatements != null && i < bodyStatements.length; i++):
+    {
+        val statement: pointer<Statement> = bodyStatements.get(i) as pointer<Statement>
+
+        if statement != null:
+            statementTypeBind(statement, cache)
+    }
+
+    val elseStatements: pointer<ArrayList> = whileStatement.getElseStatements()
+
+    for (var i: int = 0; elseStatements != null && i < elseStatements.length; i++):
+    {
+        val statement: pointer<Statement> = elseStatements.get(i) as pointer<Statement>
+
+        if statement != null:
+            statementTypeBind(statement, cache)
+    }
+}
 
 
 private fun selectiveImportTypeBind(
