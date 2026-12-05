@@ -357,7 +357,7 @@ struct NormalizedProgram
      * package tree.</p>
      */
     private var packageNode: pointer<PackageNode>
-    
+
     /**
      * Stores the cached name strings of this program.
      *
@@ -738,21 +738,6 @@ struct NormalizedProgram
 
         return if name == null: null else: name.deref
     }
-
-
-    /**
-     * Retrieves the type name components of this program.
-     *
-     * The name is constructed without package or enclosing class
-     * information, while preserving generic type information.
-     *
-     * @return                  an ArrayList containing the type name
-     *                          components, including generic information,
-     *                          or null if name construction fails.
-     *
-     * @note                    Name construction is delegated to buildName.
-     */
-    fun getQualifiedTypeName() -> pointer<ArrayList> = this.buildName(false, false, true)
 
 
     /**

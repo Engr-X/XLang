@@ -289,7 +289,7 @@ private fun normalTypeBind(
 
     val packagePath: pointer<ArrayList> = BoundTargetUtil.getPackagePath(matchedNode)
     val qualifiedTypeName: pointer<ArrayList> =
-        BoundTargetUtil.getQualifiedTypeName(matchedNode)
+        BoundTargetUtil.getTypeWithGenericName(matchedNode)
 
     if packagePath == null || qualifiedTypeName == null:
         return null
@@ -322,6 +322,9 @@ struct TypeResolveCache
         this.diagnostics = diagnostics
         this.resolvedTypes = new HashMap(String.stringListEq, String.stringListHash)
     }
+
+
+    fun getTree() -> pointer<PackageTree> = this.packageTree
     
 
     private fun putResult(qname: pointer<ArrayList>, result: pointer<PackageNode>)
@@ -357,7 +360,7 @@ struct TypeResolveCache
             val cached: pointer<PackageNode> = this.get(qname)
             val packagePath: pointer<ArrayList> = BoundTargetUtil.getPackagePath(cached)
             val qualifiedName: pointer<ArrayList> =
-                BoundTargetUtil.getQualifiedTypeName(cached)
+                BoundTargetUtil.getTypeWithGenericName(cached)
 
             if packagePath == null || qualifiedName == null:
                 return null
@@ -380,7 +383,6 @@ struct TypeResolveCache
 }
 
 
-
 private fun normalTypeBindIt(
     unsolvedType: pointer<NormalType>,
     cache: pointer<TypeResolveCache>
@@ -389,12 +391,23 @@ private fun normalTypeBindIt(
     if unsolvedType == null || cache == null:
         return null
 
+    var node: pointer<PackageNode> = null
     var success: bool = true
 
+    // eg: MapEntry<int, double>
+    
+    // check List is resolved
     if !unsolvedType.isResolved():
-        success = cache.normalTypeBindCached(unsolvedType) != null
+    {
+        node = cache.normalTypeBindCached(unsolvedType)
+        success = node != null
+    }
 
-    for (var i: int = 0; i < unsolvedType.length; i++):
+    if unsolvedType.genericCount() == 0:
+        return if success: unsolvedType else: null
+
+    // check generic type arguments are resolved (int and double)
+    for (var i: int = 0; i < unsolvedType.genericCount(); i++):
     {
         val typeArgument: pointer<Type> = unsolvedType.getTypeArgumentRef(i)
 
@@ -407,7 +420,62 @@ private fun normalTypeBindIt(
             success = false
     }
 
-    return if success: unsolvedType else: null
+    if !success: 
+        return null
+
+    // try to find MapEntry?I..D~ in same package
+    val packagePath: pointer<ArrayList> = unsolvedType.getPackagePath()
+    val classPath: pointer<ArrayList> = unsolvedType.getClassPath()
+
+    if packagePath == null || classPath == null || classPath.length <= 0:
+        return null
+
+    // choose the last one
+    val tempClassPath: pointer<ArrayList> =
+        classPath.extract(classPath.length - 1, classPath.length)
+
+    if tempClassPath == null:
+        return null
+
+    unsolvedType.update(null, tempClassPath, -1)
+    val mangledName: pointer<StringBuilder> = unsolvedType.getMangling()
+
+    if mangledName == null:
+    {
+        unsolvedType.update(packagePath, classPath, -1)
+        return null
+    }
+
+    val newClassPath: pointer<ArrayList> =
+        classPath.sublist(0, classPath.length - 1)
+
+    if newClassPath == null:
+    {
+        unsolvedType.update(packagePath, classPath, -1)
+        return null
+    }
+
+    val mangledText: pointer<char> = mangledName.getText()
+    newClassPath.push(mangledText.ref)
+    unsolvedType.update(packagePath, newClassPath, -1)
+    unsolvedType.removeAllTypeArguments()
+
+    // check is in tree?
+    val tree: pointer<PackageTree> = cache.getTree()
+    val newNode: pointer<*> = tree.getPrograms(packagePath, newClassPath)
+
+    // if the expand varsion is not find, generate a new file.
+    if newNode == null:
+    {
+        // TODO
+        // unsolvedType.update(packagePath, classPath, -1)
+    }
+    else:
+    {
+        // find in package tree
+    }
+
+    return unsolvedType
 }
 
 

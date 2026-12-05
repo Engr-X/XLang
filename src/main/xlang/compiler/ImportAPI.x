@@ -185,21 +185,6 @@ struct ImportAPI
 
 
     /**
-     * Retrieves the type name components of this program.
-     *
-     * The name is constructed without package or enclosing class
-     * information, while preserving generic type information.
-     *
-     * @return                  an ArrayList containing the type name
-     *                          components, including generic information,
-     *                          or null if name construction fails.
-     *
-     * @note                    Name construction is delegated to buildName.
-     */
-    fun getQualifiedTypeName() -> pointer<ArrayList> = this.buildName(false, false, true)
-
-
-    /**
      * Retrieves the package-qualified type name of this program.
      *
      * The name is constructed from the package path and complete

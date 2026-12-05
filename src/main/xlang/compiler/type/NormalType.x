@@ -575,19 +575,8 @@ struct NormalType
      */
     private val tokens: pointer<ArrayList>
 
-    /**
-     * Stores the runtime memory size in bytes.
-     */
+    // Stores the runtime memory size in bytes.
     private val memSize: int
-
-    /**
-     * Stores the number of nested type arguments.
-     *
-     * This mirrors typeArguments.length so callers can check arity directly on
-     * NormalType. For pointer<char>, length is 1.
-     */
-    var length: int
-
 
     /**
      * Creates a type with the specified package path, class path,
@@ -625,8 +614,15 @@ struct NormalType
         this.typeArguments = new ArrayList(sizeof(Type))
         this.tokens = new ArrayList(sizeof(Token))
         this.memSize = memSize
-        this.length = 0
     }
+
+
+    /**
+     * Returns the number of generic type arguments associated with this type.
+     *
+     * @return the number of generic type arguments.
+     */
+    fun genericCount() -> int = this.typeArguments.length
 
 
     /**
@@ -710,11 +706,20 @@ struct NormalType
     fun addTypeArgument(typeArgument: pointer<Type>) -> pointer<NormalType>
     {
         if typeArgument != null:
-        {
             this.typeArguments.push(typeArgument)
-            this.length = this.typeArguments.length
-        }
 
+        return this
+    }
+
+
+    /**
+     * Removes all generic type arguments from this type.
+     *
+     * @return this NormalType instance after removing all type arguments.
+     */
+    fun removeAllTypeArguments() -> pointer<NormalType>
+    {
+        this.typeArguments.clear()
         return this
     }
 
@@ -730,6 +735,26 @@ struct NormalType
      * @return                  cloned unresolved qualified-name components
      */
     fun getRawQName() -> pointer<ArrayList> = this.rawQName
+
+
+    /**
+     * Returns the package path of this type.
+     *
+     * @return the package path as an ArrayList of name components.
+     */
+    fun getPackage() -> pointer<ArrayList> = this.packagePath
+
+
+    fun getPackagePath() -> pointer<ArrayList> = this.packagePath
+
+
+    /**
+     * Returns the enclosing class path of this type,
+     * excluding the package path and the type's own name.
+     *
+     * @return the enclosing class path as an ArrayList of name components.
+     */
+    fun getClassPath() -> pointer<ArrayList> = this.classPath
 
 
     /**
@@ -761,7 +786,7 @@ struct NormalType
     {
         val result: pointer<ArrayList> = this.getOwnToken()
 
-        for (var i: int = 0; i < this.length; i++):
+        for (var i: int = 0; i < this.typeArguments.length; i++):
         {
             val typeArgument: pointer<Type> =
                 this.typeArguments.get(i) as pointer<Type>
@@ -832,7 +857,7 @@ struct NormalType
      */
     private fun pointerMangling() -> pointer<StringBuilder>
     {
-        if this.length <= 0:
+        if this.typeArguments.length <= 0:
             return new StringBuilder(POINTER_MANGLING)
 
         val inner: pointer<Type> = this.typeArguments.get(0) as pointer<Type>
@@ -1032,10 +1057,10 @@ struct NormalType
 
         if !String.stringListEq(this.packagePath, other.packagePath) ||
             !String.stringListEq(this.classPath, other.classPath) ||
-            this.length != other.length:
+            this.typeArguments.length != other.typeArguments.length:
             return false
 
-        for (var i: int = 0; i < this.length; i++):
+        for (var i: int = 0; i < this.typeArguments.length; i++):
         {
             val left: pointer<Type> =
                 this.typeArguments.get(i) as pointer<Type>
@@ -1078,12 +1103,12 @@ struct NormalType
             else:
                 ParserUtil.qnameToString(this.rawQName)
 
-        if this.length <= 0:
+        if this.typeArguments.length <= 0:
             return result
 
         result.append('<')
 
-        for (var i: int = 0; i < this.length; i++):
+        for (var i: int = 0; i < this.typeArguments.length; i++):
         {
             if i > 0:
                 result.append(", ")
@@ -1134,7 +1159,7 @@ struct NormalType
             result.addToken(token)
         }
 
-        for (var i: int = 0; i < this.length; i++):
+        for (var i: int = 0; i < this.typeArguments.length; i++):
         {
             val typeArgument: pointer<Type> = this.typeArguments.get(i) as pointer<Type>
 

@@ -365,6 +365,17 @@ struct PackageTree
         PackageNode.containProgram(this.root, path)
   
 
+    fun getPrograms(
+        packagePath: pointer<ArrayList>,
+        classPath: pointer<ArrayList>
+    ) -> pointer<PackageNode>
+    {
+        // TODO
+        return null
+    }
+
+
+
     fun containProgram(path: pointer<ArrayList>) -> bool =
         PackageNode.containProgram(this.root, path) != null
 

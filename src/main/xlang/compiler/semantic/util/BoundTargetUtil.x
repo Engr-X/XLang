@@ -64,7 +64,19 @@ fun getPackagePath(node: pointer<PackageNode>) -> pointer<ArrayList>
 }
 
 
-fun getQualifiedTypeName(node: pointer<PackageNode>) -> pointer<ArrayList>
+fun getTypeWithGenericName(node: pointer<PackageNode>) -> pointer<ArrayList> =
+    buildName(node, false, false, true)
+
+fun getPackTypeName(node: pointer<PackageNode>) -> pointer<ArrayList> =
+    buildName(node, true, true, false)
+
+
+fun buildName(
+    node: pointer<PackageNode>,
+    includePackage: bool,
+    includeClassPath: bool,
+    includeGeneric: bool
+) -> pointer<ArrayList>
 {
     if node == null:
         return null
@@ -72,34 +84,15 @@ fun getQualifiedTypeName(node: pointer<PackageNode>) -> pointer<ArrayList>
     if node.isProgram() || node.isSubProgram():
     {
         val program: pointer<NormalizedProgram> = node.getProgram()
-        return if program == null: null else: program.getQualifiedTypeName()
+        return if program == null: null else:
+            program.buildName(includePackage, includeClassPath, includeGeneric)
     }
 
     if node.isImportedProgram() || node.isSubImportedProgram():
     {
         val importAPI: pointer<ImportAPI> = node.getImportAPI()
-        return if importAPI == null: null else: importAPI.getQualifiedTypeName()
-    }
-
-    return null
-}
-
-
-fun getPackTypeName(node: pointer<PackageNode>) -> pointer<ArrayList>
-{
-    if node == null:
-        return null
-
-    if node.isProgram() || node.isSubProgram():
-    {
-        val program: pointer<NormalizedProgram> = node.getProgram()
-        return if program == null: null else: program.getPackTypeName()
-    }
-
-    if node.isImportedProgram() || node.isSubImportedProgram():
-    {
-        val importAPI: pointer<ImportAPI> = node.getImportAPI()
-        return if importAPI == null: null else: importAPI.getPackTypeName()
+        return if importAPI == null: null else:
+            importAPI.buildName(includePackage, includeClassPath, includeGeneric)
     }
 
     return null

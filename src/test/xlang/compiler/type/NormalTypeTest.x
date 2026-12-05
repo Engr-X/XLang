@@ -9,6 +9,8 @@ package xlang.compiler.type
 import xlang.test.TestCase
 import xlang.test.TestGroup
 import xlang.test.TestUnion
+import xlang.compiler.semantic.bind.TypeResolveCache
+import xlang.compiler.semantic.bind.TypeResolver
 import xlang.util.ArrayList
 import xlang.util.string.String
 import xlang.util.string.StringBuilder
@@ -52,6 +54,10 @@ fun genTest() -> pointer<TestGroup>
     manglingTG.addTestUnion(new TestUnion(
         TestCase.TYPE,
         new TestCase("function", functionManglingTest),
+        null))
+    manglingTG.addTestUnion(new TestUnion(
+        TestCase.TYPE,
+        new TestCase("materializedGeneric", materializedGenericTest),
         null))
     demanglingTG.addTestUnion(new TestUnion(
         TestCase.TYPE,
@@ -301,11 +307,52 @@ private fun nestedGenericManglingTest() -> int
 }
 
 
+private fun materializedGenericTest() -> int
+{
+    val packagePath: pointer<ArrayList> = new ArrayList(sizeof(pointer<char>))
+    val xlangName: pointer<char> = "xlang"
+    val collectionsName: pointer<char> = "collections"
+    packagePath.push(xlangName.ref)
+    packagePath.push(collectionsName.ref)
+
+    val classPath: pointer<ArrayList> = new ArrayList(sizeof(pointer<char>))
+    val listName: pointer<char> = "List"
+    classPath.push(listName.ref)
+
+    val list: pointer<NormalType> = NormalType.resolved(packagePath, classPath, -1)
+    list.addTypeArgument(Type.fromNormal(NormalType.intType()))
+
+    val cache: pointer<TypeResolveCache> = new TypeResolveCache(null, null, null)
+    val bound: pointer<Type> = TypeResolver.typeBind(Type.fromNormal(list), cache)
+
+    if bound == null:
+        return 1
+
+    val resultPackage: pointer<ArrayList> = list.getPackagePath()
+
+    if resultPackage == null || resultPackage.length != 2 ||
+        !String.streq(nameAt(resultPackage, 0), "xlang") ||
+        !String.streq(nameAt(resultPackage, 1), "collections"):
+        return 2
+
+    val resultClass: pointer<ArrayList> = list.getClassPath()
+
+    if resultClass == null || resultClass.length != 1 ||
+        !String.streq(nameAt(resultClass, 0), "List?I~"):
+        return 3
+
+    if list.genericCount() != 0:
+        return 4
+
+    return 0
+}
+
+
 private fun pointerDemanglingTest() -> int
 {
     val voidPointer: pointer<NormalType> = NormalType.demangle("P")
 
-    if voidPointer == null || voidPointer.length != 1:
+    if voidPointer == null || voidPointer.genericCount() != 1:
         return 1
 
     val voidType: pointer<Type> = voidPointer.getTypeArgumentRef(0)
@@ -316,7 +363,7 @@ private fun pointerDemanglingTest() -> int
 
     val intPointer: pointer<NormalType> = NormalType.demangle("P?I~")
 
-    if intPointer == null || intPointer.length != 1:
+    if intPointer == null || intPointer.genericCount() != 1:
         return 3
 
     val intType: pointer<Type> = intPointer.getTypeArgumentRef(0)
@@ -340,7 +387,7 @@ private fun nestedGenericDemanglingTest() -> int
     if type.getMemSize() != -1:
         return 2
 
-    if type.length != 2:
+    if type.genericCount() != 2:
         return 3
 
     val first: pointer<Type> = type.getTypeArgumentRef(0)
