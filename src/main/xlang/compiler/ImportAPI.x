@@ -31,6 +31,7 @@ import xlang.util.ArrayList
 import xlang.util.string.String
 
 
+// must demangle de types ... List?I~ -> List<int>
 struct ImportAPI
 {
     static val STRUCT_TYPE: int = 1

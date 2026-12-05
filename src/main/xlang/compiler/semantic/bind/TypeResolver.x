@@ -437,42 +437,35 @@ private fun normalTypeBindIt(
     if tempClassPath == null:
         return null
 
-    unsolvedType.update(null, tempClassPath, -1)
-    val mangledName: pointer<StringBuilder> = unsolvedType.getMangling()
+    val concreteType: pointer<NormalType> = unsolvedType.clone()
+    concreteType.update(null, tempClassPath, -1)
+
+    val mangledName: pointer<StringBuilder> = concreteType.getMangling()
 
     if mangledName == null:
-    {
-        unsolvedType.update(packagePath, classPath, -1)
         return null
-    }
 
-    val newClassPath: pointer<ArrayList> =
-        classPath.sublist(0, classPath.length - 1)
+    val newClassPath: pointer<ArrayList> = classPath.sublist(0, classPath.length - 1)
 
     if newClassPath == null:
-    {
-        unsolvedType.update(packagePath, classPath, -1)
         return null
-    }
 
     val mangledText: pointer<char> = mangledName.getText()
     newClassPath.push(mangledText.ref)
-    unsolvedType.update(packagePath, newClassPath, -1)
-    unsolvedType.removeAllTypeArguments()
+    concreteType.update(packagePath, newClassPath, -1)
+    concreteType.removeAllTypeArguments()
 
     // check is in tree?
     val tree: pointer<PackageTree> = cache.getTree()
-    val newNode: pointer<*> = tree.getPrograms(packagePath, newClassPath)
+    val newNode: pointer<PackageNode> = tree.getPrograms(
+        concreteType.getPackagePath(),
+        concreteType.getClassPath())
+    val needExpand: bool = newNode == null
 
     // if the expand varsion is not find, generate a new file.
-    if newNode == null:
+    if needExpand:
     {
         // TODO
-        // unsolvedType.update(packagePath, classPath, -1)
-    }
-    else:
-    {
-        // find in package tree
     }
 
     return unsolvedType
