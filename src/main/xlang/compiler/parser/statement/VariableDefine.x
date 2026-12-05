@@ -197,6 +197,31 @@ struct VariableDefine
 
 
     /**
+     * Retrieves the declared type of this variable.
+     *
+     * @return                  the declared Type instance,
+     *                          or null if no type is specified.
+     *
+     * @note                    The type is returned directly
+     *                          without being copied or cloned.
+     */
+    fun getDeclaredType() -> pointer<Type> = this.declaredType
+
+
+    /**
+     * Retrieves the initial value expression of this variable.
+     *
+     * @return                  the Expression used to initialize
+     *                          this variable, or null if no
+     *                          initializer is specified.
+     * 
+     * @note                    The expression is returned directly
+     *                          without being copied or cloned.
+     */
+    fun getInitialValue() -> pointer<Expression> = this.assignExpr
+
+
+    /**
      * Marks this variable declaration as mutable.
      *
      * <p>The internal modifier value is replaced with the value returned by
