@@ -288,6 +288,11 @@ struct ArrayList
     }
 
 
+   // Removes all elements from this list without changing its capacity.
+    fun clear():
+        this.length = 0
+
+
     /**
      * Sets the default comparator used by contains(), indexOf(), and remove().
      *

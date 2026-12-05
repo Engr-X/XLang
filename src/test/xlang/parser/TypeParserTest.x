@@ -181,7 +181,7 @@ private fun checkPrimaryType(input: pointer<char>, memSize: int) -> int
     if normalType.getMemSize() != memSize:
         return 6
 
-    if normalType.length != 0:
+    if normalType.genericCount() != 0:
         return 7
 
     return 0
@@ -300,7 +300,7 @@ private fun qualifiedGenericTypeTest() -> int
 
     val hashMapType: pointer<NormalType> = parsedType.getHost() as pointer<NormalType>
 
-    if hashMapType == null || hashMapType.isResolved() || hashMapType.length != 2:
+    if hashMapType == null || hashMapType.isResolved() || hashMapType.genericCount() != 2:
         return 2
 
     val threadArgument: pointer<Type> = hashMapType.getTypeArgument(0)
@@ -311,7 +311,7 @@ private fun qualifiedGenericTypeTest() -> int
 
     val threadType: pointer<NormalType> = threadArgument.getHost() as pointer<NormalType>
 
-    if threadType == null || threadType.isResolved() || threadType.length != 0:
+    if threadType == null || threadType.isResolved() || threadType.genericCount() != 0:
         return 4
 
     if pointerArgument == null || pointerArgument.getKind() != Type.NORMAL_KIND:
@@ -319,7 +319,7 @@ private fun qualifiedGenericTypeTest() -> int
 
     val pointerType: pointer<NormalType> = pointerArgument.getHost() as pointer<NormalType>
 
-    if pointerType == null || pointerType.isResolved() || pointerType.length != 1:
+    if pointerType == null || pointerType.isResolved() || pointerType.genericCount() != 1:
         return 6
 
     val pairArgument: pointer<Type> = pointerType.getTypeArgument(0)
@@ -329,7 +329,7 @@ private fun qualifiedGenericTypeTest() -> int
 
     val pairType: pointer<NormalType> = pairArgument.getHost() as pointer<NormalType>
 
-    if pairType == null || pairType.isResolved() || pairType.length != 2:
+    if pairType == null || pairType.isResolved() || pairType.genericCount() != 2:
         return 8
 
     val intArgument: pointer<Type> = pairType.getTypeArgument(0)
@@ -361,7 +361,7 @@ private fun deepQualifiedGenericTypeTest() -> int
 
     val hashMapType: pointer<NormalType> = parsedType.getHost() as pointer<NormalType>
 
-    if hashMapType == null || hashMapType.isResolved() || hashMapType.length != 2:
+    if hashMapType == null || hashMapType.isResolved() || hashMapType.genericCount() != 2:
         return 2
 
     val outerPointerArgument: pointer<Type> = hashMapType.getTypeArgument(0)
@@ -371,7 +371,7 @@ private fun deepQualifiedGenericTypeTest() -> int
 
     val outerPointer: pointer<NormalType> = outerPointerArgument.getHost() as pointer<NormalType>
 
-    if outerPointer == null || outerPointer.isResolved() || outerPointer.length != 1:
+    if outerPointer == null || outerPointer.isResolved() || outerPointer.genericCount() != 1:
         return 4
 
     val threadArgument: pointer<Type> = outerPointer.getTypeArgument(0)
@@ -384,8 +384,8 @@ private fun deepQualifiedGenericTypeTest() -> int
     val threadType: pointer<NormalType> = threadArgument.getHost() as pointer<NormalType>
     val innerPointer: pointer<NormalType> = innerPointerArgument.getHost() as pointer<NormalType>
 
-    if threadType == null || threadType.isResolved() || threadType.length != 0 ||
-        innerPointer == null || innerPointer.isResolved() || innerPointer.length != 1:
+    if threadType == null || threadType.isResolved() || threadType.genericCount() != 0 ||
+        innerPointer == null || innerPointer.isResolved() || innerPointer.genericCount() != 1:
         return 6
 
     val pairArgument: pointer<Type> = innerPointer.getTypeArgument(0)
@@ -395,7 +395,7 @@ private fun deepQualifiedGenericTypeTest() -> int
 
     val pairType: pointer<NormalType> = pairArgument.getHost() as pointer<NormalType>
 
-    if pairType == null || pairType.isResolved() || pairType.length != 2:
+    if pairType == null || pairType.isResolved() || pairType.genericCount() != 2:
         return 8
 
     val intArgument: pointer<Type> = pairType.getTypeArgument(0)
@@ -424,7 +424,7 @@ private fun pointerBlobTypeTest() -> int
     if pointerType.isResolved() || pointerType.getMemSize() != -1:
         return 3
 
-    if pointerType.length != 1:
+    if pointerType.genericCount() != 1:
         return 4
 
     val argument: pointer<Type> = pointerType.getTypeArgument(0)
@@ -452,7 +452,7 @@ private fun nestedPointerBlobTypeTest() -> int
 
     if outerPointer == null ||
         outerPointer.isResolved() ||
-        outerPointer.length != 1:
+        outerPointer.genericCount() != 1:
         return 2
 
     val innerPointerType: pointer<Type> = outerPointer.getTypeArgument(0)
@@ -464,7 +464,7 @@ private fun nestedPointerBlobTypeTest() -> int
 
     if innerPointer == null ||
         innerPointer.isResolved() ||
-        innerPointer.length != 1:
+        innerPointer.genericCount() != 1:
         return 4
 
     val blobArgument: pointer<Type> = innerPointer.getTypeArgument(0)
