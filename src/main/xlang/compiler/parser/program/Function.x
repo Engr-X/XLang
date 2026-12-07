@@ -141,6 +141,9 @@ struct FunctionParam
             this.paramType.clone()
 
 
+    fun getParamTypeRef() -> pointer<Type> = this.paramType
+
+
     /**
      * Replaces the declared type associated with this parameter.
      *
@@ -932,23 +935,16 @@ struct Function
 
 
     /**
-     * Returns a copy of the declared return type of this function.
+     * Retrieves the declared return type of this function.
      *
-     * <p>If no return type is currently stored, this method returns
-     * {@code null}.
+     * @return                  the Type instance representing the
+     *                          function's return type, or null if
+     *                          no return type is specified.
      *
-     * <p>When a return type is available, {@code Type.clone()} is used to
-     * create the returned value so that callers do not directly receive the
-     * internal type object.
-     *
-     * @return				    a pointer to a cloned return type, or {@code null}
-     * 					        if no return type is declared
+     * @note                    The type is returned directly
+     *                          without being copied or cloned.
      */
-    fun getReturnType() -> pointer<Type> =
-        if this.returnType == null:
-            null
-        else:
-            this.returnType.clone()
+    fun getReturnType() -> pointer<Type> = this.returnType
 
 
     /**

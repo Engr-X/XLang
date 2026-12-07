@@ -204,6 +204,9 @@ struct Field
     }
 
 
+    fun getAnnotations() -> pointer<ArrayList> = this.annotations
+
+
     /**
      * Returns the declaration-modifier collection associated with this field.
      *
@@ -303,6 +306,9 @@ struct Field
             null
         else:
             this.fieldType.clone()
+
+
+    fun getFieldTypeRef() -> pointer<Type> = this.fieldType
 
 
     /**

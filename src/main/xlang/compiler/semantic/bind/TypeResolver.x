@@ -12,6 +12,7 @@ import xlang.compiler.semantic.NormalizedProgram
 import xlang.compiler.semantic.structure.PackageNode
 import xlang.compiler.semantic.structure.PackageTree
 import xlang.compiler.semantic.util.BoundTargetUtil
+import xlang.compiler.type.BlobType
 import xlang.compiler.type.FunctionType
 import xlang.compiler.type.NormalType
 import xlang.compiler.type.Type
@@ -528,8 +529,16 @@ fun typeBind(
         return unsolvedType
     }
 
-    return if unsolvedType.getKind() == Type.BLOB_KIND:
-            unsolvedType
-        else:
-            null
+    if unsolvedType.getKind() == Type.BLOB_KIND:
+    {
+        val blobType: pointer<BlobType> = unsolvedType.getHost() as pointer<BlobType>
+
+        if blobType == null:
+            return null
+
+        TypeBind.expressionTypeBind(blobType.getBlobSize(), cache)
+        return unsolvedType
+    }
+
+    return null
 }

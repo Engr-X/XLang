@@ -1,6 +1,7 @@
 #file.outerClass("TypeBind")
 package xlang.compiler.semantic.bind
 
+import xlang.Diagnostics
 import xlang.compiler.parser.program.ImportDeclaration
 import xlang.compiler.parser.program.ImportedSymbol
 import xlang.compiler.parser.program.SelectiveImports
@@ -15,6 +16,21 @@ import xlang.compiler.parser.expression.IndexAccess
 import xlang.compiler.parser.expression.ListLiteral
 import xlang.compiler.parser.expression.MethodAccess
 import xlang.compiler.parser.expression.TypeCast
+import xlang.compiler.parser.program.Annotation
+import xlang.compiler.parser.program.Field
+import xlang.compiler.parser.program.Function
+import xlang.compiler.parser.program.FunctionParam
+import xlang.compiler.parser.program.FunctionParams
+import xlang.compiler.parser.program.Member
+import xlang.compiler.parser.program.Modifier
+import xlang.compiler.parser.program.NamespaceImport
+import xlang.compiler.parser.program.PackageDeclaration
+import xlang.compiler.parser.program.PreprocessSetting
+import xlang.compiler.parser.program.Program
+import xlang.compiler.parser.program.Struct
+import xlang.compiler.parser.program.StructConstructor
+import xlang.compiler.parser.program.TemplateFunction
+import xlang.compiler.parser.program.TemplateStruct
 import xlang.compiler.parser.statement.ElseStatement
 import xlang.compiler.parser.statement.ExprListStatement
 import xlang.compiler.parser.statement.ExprStatement
@@ -27,12 +43,13 @@ import xlang.compiler.parser.statement.WhileStatement
 import xlang.compiler.parser.stmtexpr.Block
 import xlang.compiler.parser.stmtexpr.IfElseExpression
 import xlang.compiler.parser.stmtexpr.IfExpression
+import xlang.compiler.semantic.NormalizedProgram
+import xlang.compiler.semantic.structure.PackageTree
 import xlang.compiler.type.Type
 import xlang.util.ArrayList
 
 
 // expression type binds
-
 private fun assignmentTypeBind(assignment: pointer<Assignment>, cache: pointer<TypeResolveCache>)
 {
     if assignment == null || cache == null:
@@ -74,7 +91,7 @@ private fun constructorCallTypeBind(
 }
 
 
-private fun expressionTypeBind(expr: pointer<Expression>, cache: pointer<TypeResolveCache>)
+fun expressionTypeBind(expr: pointer<Expression>, cache: pointer<TypeResolveCache>)
 {
     if expr == null || cache == null || expr.getRoot() == null:
         return
@@ -213,8 +230,6 @@ private fun typeCastTypeBind(
 
 
 // statement type binds
-
-
 private fun elseStatementTypeBlind(
     elseStatement: pointer<ElseStatement>,
     cache: pointer<TypeResolveCache>
@@ -515,15 +530,256 @@ private fun ifExpressionTypeBind(
 }
 
 
+// program type binds
+private fun annotationTypeBind(annotation: pointer<Annotation>, cache: pointer<TypeResolveCache>)
+{
+    pass
+}
+
+
+private fun fieldTypeBind(field: pointer<Field>, cache: pointer<TypeResolveCache>)
+{
+    if field == null || cache == null:
+        return
+
+    val annotations: pointer<ArrayList> = field.getAnnotations()
+
+    for (var i: int = 0; annotations != null && i < annotations.length; i++):
+        annotationTypeBind(annotations.get(i) as pointer<Annotation>, cache)
+
+    TypeResolver.typeBind(field.getFieldTypeRef(), cache)
+    expressionTypeBind(field.getInitialValue(), cache)
+}
+
+
+private fun functionTypeBind(function: pointer<Function>, cache: pointer<TypeResolveCache>)
+{
+    if function == null || cache == null:
+        return
+
+    val annotations: pointer<ArrayList> = function.getAnnotations()
+
+    for (var i: int = 0; annotations != null && i < annotations.length; i++):
+        annotationTypeBind(annotations.get(i) as pointer<Annotation>, cache)
+
+    val params: pointer<FunctionParams> = function.getParams()
+
+    for (var i: int = 0; params != null && i < params.length(); i++):
+    {
+        val param: pointer<FunctionParam> = params.get(i)
+
+        if param != null:
+            TypeResolver.typeBind(param.getParamTypeRef(), cache)
+    }
+
+    TypeResolver.typeBind(function.getReturnType(), cache)
+    expressionTypeBind(function.getBodyExpr(), cache)
+}
+
+
 private fun importTypeBind(
     importDecl: pointer<ImportDeclaration>,
     cache: pointer<TypeResolveCache>
 )
 {
-    if importDecl == null || cache == null || !importDecl.isSelectiveImport():
+    if importDecl == null || cache == null:
         return
 
-    selectiveImportTypeBind(
-        importDecl.getHost() as pointer<SelectiveImports>,
-        cache)
+    if importDecl.isNamespaceImport():
+        namespaceImportTypeBind(importDecl.getHost() as pointer<NamespaceImport>, cache)
+    elif importDecl.isSelectiveImport():
+        selectiveImportTypeBind(importDecl.getHost() as pointer<SelectiveImports>, cache)
+    else:
+        pass
+}
+
+
+private fun memberTypeBind(member: pointer<Member>, cache: pointer<TypeResolveCache>)
+{
+    if member == null || cache == null || member.getHost() == null:
+        return
+
+    val host: pointer<*> = member.getHost()
+
+    if member.isField():
+        fieldTypeBind(host as pointer<Field>, cache)
+    elif member.isFunction():
+        functionTypeBind(host as pointer<Function>, cache)
+    elif member.isStructConstructor():
+    {
+        val structConstructor: pointer<StructConstructor> = host as pointer<StructConstructor>
+        val annotations: pointer<ArrayList> = structConstructor.getAnnotations()
+
+        for (var i: int = 0; annotations != null && i < annotations.length; i++):
+            annotationTypeBind(annotations.get(i) as pointer<Annotation>, cache)
+
+        val params: pointer<FunctionParams> = structConstructor.getParams()
+
+        for (var i: int = 0; params != null && i < params.length(); i++):
+        {
+            val param: pointer<FunctionParam> = params.get(i)
+
+            if param != null:
+                TypeResolver.typeBind(param.getParamTypeRef(), cache)
+        }
+
+        expressionTypeBind(structConstructor.getBodyExpr(), cache)
+    }
+    elif member.isStruct():
+        structTypeBind(host as pointer<Struct>, cache)
+    else:
+        pass
+}
+
+
+private fun modifierTypeBind(modifier: pointer<Modifier>, cache: pointer<TypeResolveCache>)
+{
+    pass
+}
+
+
+private fun namespaceImportTypeBind(
+    namespaceImport: pointer<NamespaceImport>,
+    cache: pointer<TypeResolveCache>
+)
+{
+    pass
+}
+
+
+private fun packageDeclarationTypeBind(
+    packageDeclaration: pointer<PackageDeclaration>,
+    cache: pointer<TypeResolveCache>
+)
+{
+    pass
+}
+
+
+private fun preprocessSettingTypeBind(
+    preprocessSetting: pointer<PreprocessSetting>,
+    cache: pointer<TypeResolveCache>
+)
+{
+    pass
+}
+
+
+private fun programTypeBind(program: pointer<Program>, cache: pointer<TypeResolveCache>)
+{
+    if program == null || cache == null:
+        return
+
+    val settings: pointer<ArrayList> = program.getPreprocessSettings()
+
+    for (var i: int = 0; settings != null && i < settings.length; i++):
+        preprocessSettingTypeBind(settings.get(i) as pointer<PreprocessSetting>, cache)
+
+    packageDeclarationTypeBind(program.getPackageDeclaration(), cache)
+
+    val imports: pointer<ArrayList> = program.getImportDeclarations()
+
+    for (var i: int = 0; imports != null && i < imports.length; i++):
+        importTypeBind(imports.get(i) as pointer<ImportDeclaration>, cache)
+
+    val members: pointer<ArrayList> = program.getMembers()
+
+    for (var i: int = 0; members != null && i < members.length; i++):
+        memberTypeBind(members.get(i) as pointer<Member>, cache)
+}
+
+
+private fun structTypeBind(structDecl: pointer<Struct>, cache: pointer<TypeResolveCache>)
+{
+    if structDecl == null || cache == null:
+        return
+
+    val annotations: pointer<ArrayList> = structDecl.getAnnotations()
+
+    for (var i: int = 0; annotations != null && i < annotations.length; i++):
+        annotationTypeBind(annotations.get(i) as pointer<Annotation>, cache)
+
+    for (var i: int = 0; i < structDecl.getTemplateCount(); i++):
+        TypeResolver.typeBind(structDecl.getGenericType(i), cache)
+
+    val members: pointer<ArrayList> = structDecl.getMembers()
+
+    for (var i: int = 0; members != null && i < members.length; i++):
+        memberTypeBind(members.get(i) as pointer<Member>, cache)
+}
+
+
+private fun templateFunctionTypeBind(
+    templateFunction: pointer<TemplateFunction>,
+    cache: pointer<TypeResolveCache>
+)
+{
+    pass
+}
+
+
+private fun templateStructTypeBind(
+    templateStruct: pointer<TemplateStruct>,
+    cache: pointer<TypeResolveCache>
+)
+{
+    pass
+}
+
+
+// entry
+private fun typeBind(
+    nProgram: pointer<NormalizedProgram>,
+    cache: pointer<TypeResolveCache>
+)
+{
+    if nProgram == null || cache == null:
+        return
+
+    val settings: pointer<ArrayList> = nProgram.getPreprocessSettings()
+
+    for (var i: int = 0; settings != null && i < settings.length; i++):
+        preprocessSettingTypeBind(settings.get(i) as pointer<PreprocessSetting>, cache)
+
+    val imports: pointer<ArrayList> = nProgram.getImports()
+
+    for (var i: int = 0; imports != null && i < imports.length; i++):
+        importTypeBind(imports.get(i) as pointer<ImportDeclaration>, cache)
+
+    val host: pointer<*> = nProgram.getHost()
+
+    // Extend here: more type
+    if host != null && nProgram.getBodyType() == NormalizedProgram.STRUCT_TYPE:
+        structTypeBind(host as pointer<Struct>, cache)
+}
+
+
+fun typeBind(
+    nProgram: pointer<NormalizedProgram>,
+    tree: pointer<PackageTree>,
+    diagnostics: pointer<Diagnostics>
+)
+{
+    if nProgram == null || tree == null || diagnostics == null:
+        return
+
+    val cache: pointer<TypeResolveCache> = new TypeResolveCache(nProgram, tree, diagnostics)
+    typeBind(nProgram, cache)
+}
+
+
+fun typeBinds(
+    nPrograms: pointer<ArrayList>,
+    tree: pointer<PackageTree>,
+    diagnostics: pointer<Diagnostics>
+)
+{
+    if nPrograms == null || tree == null || diagnostics == null:
+        return
+
+    for (var i: int = 0; i < nPrograms.length; i++):
+    {
+        val nProgram: pointer<NormalizedProgram> = nPrograms.get(i) as pointer<NormalizedProgram>
+        typeBind(nProgram, tree, diagnostics)
+    }
 }
