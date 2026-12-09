@@ -63,13 +63,15 @@ private fun makeProgram(
 }
 
 
-private fun makeTree(program: pointer<NormalizedProgram>) -> pointer<PackageTree>
+private fun registerProgram(
+    program: pointer<NormalizedProgram>, tree: pointer<PackageTree>
+) -> pointer<NormalizedProgram>
 {
     val programs: pointer<ArrayList> = new ArrayList(sizeof(NormalizedProgram))
     programs.push(program)
-    val tree: pointer<PackageTree> = new PackageTree()
     tree.registerPrograms(programs)
-    return tree
+    // ArrayList stores a value copy; bind the copy that received the node backlink.
+    return programs.get(0) as pointer<NormalizedProgram>
 }
 
 
@@ -88,8 +90,8 @@ private fun nullArgumentsTest() -> int
     val type: pointer<NormalType> = NormalType.unresolved("Host")
     val body: pointer<Struct> = new Struct("Host", null)
     body.addMember(Member.fromField(new Field("value", Type.fromNormal(type))))
-    val program: pointer<NormalizedProgram> = makeProgram(body, "example")
-    val tree: pointer<PackageTree> = makeTree(program)
+    val tree: pointer<PackageTree> = new PackageTree()
+    val program: pointer<NormalizedProgram> = registerProgram(makeProgram(body, "example"), tree)
     val diagnostics: pointer<Diagnostics> = new Diagnostics()
 
     TypeBind.typeBind(null, tree, diagnostics)
@@ -116,10 +118,11 @@ private fun fieldAndInitializerTest() -> int
     field.setInitialValue(initializer)
     val body: pointer<Struct> = new Struct("Host", null)
     body.addMember(Member.fromField(field))
-    val program: pointer<NormalizedProgram> = makeProgram(body, "example")
+    val tree: pointer<PackageTree> = new PackageTree()
+    val program: pointer<NormalizedProgram> = registerProgram(makeProgram(body, "example"), tree)
     val diagnostics: pointer<Diagnostics> = new Diagnostics()
 
-    TypeBind.typeBind(program, makeTree(program), diagnostics)
+    TypeBind.typeBind(program, tree, diagnostics)
 
     if diagnostics.hasError():
         return 1
@@ -149,10 +152,11 @@ private fun functionSignatureAndBodyTest() -> int
     function.setReturnType(Type.fromNormal(returnType))
     val body: pointer<Struct> = new Struct("Host", null)
     body.addMember(Member.fromFunction(function))
-    val program: pointer<NormalizedProgram> = makeProgram(body, "example")
+    val tree: pointer<PackageTree> = new PackageTree()
+    val program: pointer<NormalizedProgram> = registerProgram(makeProgram(body, "example"), tree)
     val diagnostics: pointer<Diagnostics> = new Diagnostics()
 
-    TypeBind.typeBind(program, makeTree(program), diagnostics)
+    TypeBind.typeBind(program, tree, diagnostics)
 
     if diagnostics.hasError():
         return 1
@@ -174,10 +178,11 @@ private fun constructorSignatureAndBodyTest() -> int
     val structConstructor: pointer<StructConstructor> = new StructConstructor(params, expression)
     val body: pointer<Struct> = new Struct("Host", null)
     body.addMember(Member.fromStructConstructor(structConstructor))
-    val program: pointer<NormalizedProgram> = makeProgram(body, "example")
+    val tree: pointer<PackageTree> = new PackageTree()
+    val program: pointer<NormalizedProgram> = registerProgram(makeProgram(body, "example"), tree)
     val diagnostics: pointer<Diagnostics> = new Diagnostics()
 
-    TypeBind.typeBind(program, makeTree(program), diagnostics)
+    TypeBind.typeBind(program, tree, diagnostics)
 
     if diagnostics.hasError():
         return 1
@@ -196,10 +201,11 @@ private fun continueAfterErrorTest() -> int
     val body: pointer<Struct> = new Struct("Host", null)
     body.addMember(Member.fromField(new Field("missing", Type.fromNormal(missing))))
     body.addMember(Member.fromField(new Field("valid", Type.fromNormal(valid))))
-    val program: pointer<NormalizedProgram> = makeProgram(body, "example")
+    val tree: pointer<PackageTree> = new PackageTree()
+    val program: pointer<NormalizedProgram> = registerProgram(makeProgram(body, "example"), tree)
     val diagnostics: pointer<Diagnostics> = new Diagnostics()
 
-    TypeBind.typeBind(program, makeTree(program), diagnostics)
+    TypeBind.typeBind(program, tree, diagnostics)
 
     if !diagnostics.hasError() || missing.isResolved():
         return 1
@@ -227,7 +233,8 @@ private fun qualifiedTypeTest() -> int
     tree.registerPrograms(programs)
     val diagnostics: pointer<Diagnostics> = new Diagnostics()
 
-    TypeBind.typeBind(program, tree, diagnostics)
+    val registered: pointer<NormalizedProgram> = programs.get(0) as pointer<NormalizedProgram>
+    TypeBind.typeBind(registered, tree, diagnostics)
     return if !diagnostics.hasError() && resolvedAs(type, "other.Target"): 0 else: 1
 }
 
@@ -249,8 +256,10 @@ private fun programCacheIsolationTest() -> int
     tree.registerPrograms(programs)
     val diagnostics: pointer<Diagnostics> = new Diagnostics()
 
-    TypeBind.typeBind(first, tree, diagnostics)
-    TypeBind.typeBind(second, tree, diagnostics)
+    val registeredFirst: pointer<NormalizedProgram> = programs.get(0) as pointer<NormalizedProgram>
+    val registeredSecond: pointer<NormalizedProgram> = programs.get(1) as pointer<NormalizedProgram>
+    TypeBind.typeBind(registeredFirst, tree, diagnostics)
+    TypeBind.typeBind(registeredSecond, tree, diagnostics)
 
     if diagnostics.hasError():
         return 1
@@ -272,10 +281,11 @@ private fun blobSizeExpressionTest() -> int
     val function: pointer<Function> = new Function("allocate", null, Expression.fromBlockExpr(block))
     val body: pointer<Struct> = new Struct("Host", null)
     body.addMember(Member.fromFunction(function))
-    val program: pointer<NormalizedProgram> = makeProgram(body, "example")
+    val tree: pointer<PackageTree> = new PackageTree()
+    val program: pointer<NormalizedProgram> = registerProgram(makeProgram(body, "example"), tree)
     val diagnostics: pointer<Diagnostics> = new Diagnostics()
 
-    TypeBind.typeBind(program, makeTree(program), diagnostics)
+    TypeBind.typeBind(program, tree, diagnostics)
 
     if diagnostics.hasError():
         return 1
@@ -296,10 +306,11 @@ private fun blobSizeErrorTest() -> int
     val function: pointer<Function> = new Function("allocate", null, Expression.fromBlockExpr(block))
     val body: pointer<Struct> = new Struct("Host", null)
     body.addMember(Member.fromFunction(function))
-    val program: pointer<NormalizedProgram> = makeProgram(body, "example")
+    val tree: pointer<PackageTree> = new PackageTree()
+    val program: pointer<NormalizedProgram> = registerProgram(makeProgram(body, "example"), tree)
     val diagnostics: pointer<Diagnostics> = new Diagnostics()
 
-    TypeBind.typeBind(program, makeTree(program), diagnostics)
+    TypeBind.typeBind(program, tree, diagnostics)
 
     if !diagnostics.hasError() || missing.isResolved():
         return 1

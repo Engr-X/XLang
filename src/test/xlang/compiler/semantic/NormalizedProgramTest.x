@@ -1,8 +1,18 @@
 #file.outerClass("NormalizedProgramTest")
 package xlang.compiler.semantic
 
+import xlang.Diagnostics
+import xlang.compiler.parser.program.Field
 import xlang.compiler.parser.program.Struct
+import xlang.compiler.parser.program.Function
+import xlang.compiler.parser.program.FunctionParam
+import xlang.compiler.parser.program.FunctionParams
+import xlang.compiler.parser.program.Member
+import xlang.compiler.parser.program.MemberRegistry
+import xlang.compiler.parser.program.Modifier
 import xlang.compiler.parser.program.PackageDeclaration
+import xlang.compiler.type.NormalType
+import xlang.compiler.type.Type
 import xlang.test.TestCase
 import xlang.test.TestGroup
 import xlang.test.TestUnion
@@ -25,7 +35,127 @@ fun genTest() -> pointer<TestGroup>
         TestCase.TYPE,
         new TestCase("nestedName", nestedNameTest),
         null))
+    result.addTestUnion(new TestUnion(
+        TestCase.TYPE, new TestCase("findFunctionExact", findFunctionExactTest), null))
+    result.addTestUnion(new TestUnion(
+        TestCase.TYPE, new TestCase("findFunctionReceiver", findFunctionReceiverTest), null))
+    result.addTestUnion(new TestUnion(
+        TestCase.TYPE, new TestCase("findFunctionNestedReceiver", findFunctionNestedReceiverTest), null))
+    result.addTestUnion(new TestUnion(
+        TestCase.TYPE, new TestCase("findFunctionMissing", findFunctionMissingTest), null))
+    result.addTestUnion(new TestUnion(
+        TestCase.TYPE, new TestCase("findFieldFirstMatch", findFieldFirstMatchTest), null))
+    result.addTestUnion(new TestUnion(
+        TestCase.TYPE, new TestCase("findFieldVisibility", findFieldVisibilityTest), null))
+    result.addTestUnion(new TestUnion(
+        TestCase.TYPE, new TestCase("findFieldStatic", findFieldStaticTest), null))
+    result.addTestUnion(new TestUnion(
+        TestCase.TYPE, new TestCase("findFieldMissing", findFieldMissingTest), null))
     return result
+}
+
+
+private fun findFieldFirstMatchTest() -> int
+{
+    val program: pointer<NormalizedProgram> = makeProgram(null, "Vector")
+    val members: pointer<ArrayList> = program.getVariableRegistry().getMembers()
+    val type: pointer<Type> = Type.fromNormal(NormalType.intType())
+    val wrong: pointer<Field> = new Field("size", Type.fromNormal(NormalType.doubleType()))
+    val first: pointer<Field> = new Field("size", type)
+    val second: pointer<Field> = new Field("size", type)
+    first.addModifier(Modifier.fromStatic())
+    second.addModifier(Modifier.fromStatic())
+    members.push(Member.fromField(wrong))
+    members.push(Member.fromField(first))
+    members.push(Member.fromField(second))
+    val diagnostics: pointer<Diagnostics> = new Diagnostics()
+
+    // Default visibility is public; mismatching types are skipped before validation.
+    if program.findField("size", type, diagnostics) != first || diagnostics.hasError():
+        return 1
+
+    first.addModifier(Modifier.fromPrivate())
+
+    // Reject the first match rather than skipping it for a later public field.
+    if program.findField("size", type, diagnostics) != null || !diagnostics.hasError():
+        return 2
+
+    return if program.findField("size", type, null) == null: 0 else: 3
+}
+
+
+private fun findFieldVisibilityTest() -> int
+{
+    val program: pointer<NormalizedProgram> = makeProgram(null, "Vector")
+    val members: pointer<ArrayList> = program.getVariableRegistry().getMembers()
+    val type: pointer<Type> = Type.fromNormal(NormalType.intType())
+    val privateField: pointer<Field> = new Field("privateValue", type)
+    privateField.addModifier(Modifier.fromPrivate())
+    privateField.addModifier(Modifier.fromStatic())
+    members.push(Member.fromField(privateField))
+    val protectedField: pointer<Field> = new Field("protectedValue", type)
+    protectedField.addModifier(Modifier.fromProtected())
+    protectedField.addModifier(Modifier.fromStatic())
+    members.push(Member.fromField(protectedField))
+    val privateErrors: pointer<Diagnostics> = new Diagnostics()
+    val protectedErrors: pointer<Diagnostics> = new Diagnostics()
+
+    if program.findField("privateValue", type, privateErrors) != null || !privateErrors.hasError():
+        return 1
+
+    if program.findField("protectedValue", type, protectedErrors) != null ||
+        !protectedErrors.hasError():
+        return 2
+
+    return 0
+}
+
+
+private fun findFieldStaticTest() -> int
+{
+    val program: pointer<NormalizedProgram> = makeProgram(null, "Vector")
+    val type: pointer<Type> = Type.fromNormal(NormalType.intType())
+    val field: pointer<Field> = new Field("size", type)
+    field.addModifier(Modifier.fromPublic())
+    program.getVariableRegistry().getMembers().push(Member.fromField(field))
+    val errors: pointer<Diagnostics> = new Diagnostics()
+
+    if program.findField("size", type, errors) != null || !errors.hasError():
+        return 1
+
+    field.addModifier(Modifier.fromStatic())
+    val diagnostics: pointer<Diagnostics> = new Diagnostics()
+
+    if program.findField("size", type, diagnostics) != field || diagnostics.hasError():
+        return 2
+
+    return if program.findField("size", type, null) == field: 0 else: 3
+}
+
+
+private fun findFieldMissingTest() -> int
+{
+    val program: pointer<NormalizedProgram> = makeProgram(null, "Vector")
+    val type: pointer<Type> = Type.fromNormal(NormalType.intType())
+    val diagnostics: pointer<Diagnostics> = new Diagnostics()
+
+    if program.findField("size", type, diagnostics) != null:
+        return 1
+
+    val field: pointer<Field> = new Field("size", type)
+    field.addModifier(Modifier.fromStatic())
+    program.getVariableRegistry().getMembers().push(Member.fromField(field))
+    val other: pointer<Type> = Type.fromNormal(NormalType.doubleType())
+
+    if program.findField("missing", type, diagnostics) != null ||
+        program.findField("size", other, diagnostics) != null:
+        return 2
+
+    if program.findField(null, type, diagnostics) != null ||
+        program.findField("size", null, diagnostics) != null:
+        return 3
+
+    return if diagnostics.hasError(): 4 else: 0
 }
 
 
@@ -119,4 +249,125 @@ private fun nestedNameTest() -> int
         return 2
 
     return 0
+}
+
+
+private fun findFunctionExactTest() -> int
+{
+    val program: pointer<NormalizedProgram> = makeProgram(null, "Vector")
+    val members: pointer<ArrayList> = program.getFunctionRegistry().getMembers()
+    val intType: pointer<Type> = Type.fromNormal(NormalType.intType())
+    val doubleType: pointer<Type> = Type.fromNormal(NormalType.doubleType())
+    val wrong: pointer<Function> = new Function(
+        "add", new FunctionParams(new FunctionParam("value", doubleType)), null)
+    val first: pointer<Function> = new Function(
+        "add", new FunctionParams(new FunctionParam("value", intType)), null)
+    val second: pointer<Function> = new Function(
+        "add", new FunctionParams(new FunctionParam("value", intType)), null)
+    first.setReturnType(doubleType)
+    second.setReturnType(intType)
+    members.push(Member.fromFunction(wrong))
+    members.push(Member.fromFunction(first))
+    members.push(Member.fromFunction(second))
+    val args: pointer<ArrayList> = new ArrayList(sizeof(Type))
+    args.push(intType)
+
+    // Return types do not participate; the first matching overload wins.
+    if program.findFunction("add", args) != first:
+        return 1
+
+    args.set(0, doubleType)
+    return if program.findFunction("add", args) == wrong: 0 else: 2
+}
+
+
+private fun findFunctionReceiverTest() -> int
+{
+    val program: pointer<NormalizedProgram> = makeProgram(String.split("example", "."), "Vector")
+    val members: pointer<ArrayList> = program.getFunctionRegistry().getMembers()
+    val vector: pointer<Type> = Type.fromNormal(NormalType.resolved("example", "Vector", -1))
+    val function: pointer<Function> = new Function(
+        "add", new FunctionParams(new FunctionParam("other", vector)), null)
+    members.push(Member.fromFunction(function))
+    val args: pointer<ArrayList> = new ArrayList(sizeof(Type))
+    args.push(vector)
+    args.push(vector)
+
+    // add(Vector, Vector) finds the instance function add(Vector).
+    if program.findFunction("add", args) != function:
+        return 1
+
+    if args.length != 2:
+        return 2
+
+    // An exact match takes priority over removing the receiver.
+    val params: pointer<FunctionParams> = new FunctionParams(new FunctionParam("a", vector))
+    params.push(new FunctionParam("b", vector))
+    val exact: pointer<Function> = new Function("add", params, null)
+    members.push(Member.fromFunction(exact))
+    if program.findFunction("add", args) != exact:
+        return 3
+
+    val empty: pointer<Function> = new Function("clear", new FunctionParams(), null)
+    members.push(Member.fromFunction(empty))
+    val receiver: pointer<ArrayList> = args.extract(0, 1)
+    return if program.findFunction("clear", receiver) == empty: 0 else: 4
+}
+
+
+private fun findFunctionNestedReceiverTest() -> int
+{
+    val packagePath: pointer<ArrayList> = String.split("example.collections", ".")
+    val outer: pointer<NormalizedProgram> = makeProgram(packagePath, "List")
+    val node: pointer<NormalizedProgram> = makeProgram(packagePath, "Node")
+    node.setParent(outer)
+    val function: pointer<Function> = new Function("clear", new FunctionParams(), null)
+    node.getFunctionRegistry().getMembers().push(Member.fromFunction(function))
+    val args: pointer<ArrayList> = new ArrayList(sizeof(Type))
+    args.push(Type.fromNormal(NormalType.resolved("example.collections", "List$Node", -1)))
+
+    if node.findFunction("clear", args) != function:
+        return 1
+
+    args.set(0, Type.fromNormal(NormalType.resolved("example.collections", "Node", -1)))
+    if node.findFunction("clear", args) != null:
+        return 2
+
+    args.set(0, Type.fromNormal(NormalType.resolved("other", "List$Node", -1)))
+    return if node.findFunction("clear", args) == null: 0 else: 3
+}
+
+
+private fun findFunctionMissingTest() -> int
+{
+    val program: pointer<NormalizedProgram> = makeProgram(null, "Vector")
+    val intType: pointer<Type> = Type.fromNormal(NormalType.intType())
+    val function: pointer<Function> = new Function(
+        "add", new FunctionParams(new FunctionParam("value", intType)), null)
+    val members: pointer<ArrayList> = program.getFunctionRegistry().getMembers()
+    members.push(Member.fromFunction(function))
+    val args: pointer<ArrayList> = new ArrayList(sizeof(Type))
+    args.push(Type.fromNormal(NormalType.doubleType()))
+
+    if program.findFunction("add", args) != null:
+        return 1
+
+    args.set(0, intType)
+    if program.findFunction("missing", args) != null || program.findFunction(null, args) != null:
+        return 2
+
+    if program.findFunction("add", null) != null:
+        return 3
+
+    args.push(intType)
+    if program.findFunction("add", args) != null:
+        return 4
+
+    val empty: pointer<Function> = new Function("clear", new FunctionParams(), null)
+    members.push(Member.fromFunction(empty))
+    if program.findFunction("clear", null) != empty:
+        return 5
+
+    args.clear()
+    return if program.findFunction("clear", args) == empty: 0 else: 6
 }

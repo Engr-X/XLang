@@ -11,6 +11,8 @@ import xlang.test.TestGroup
 import xlang.test.TestUnion
 import xlang.compiler.semantic.bind.TypeResolveCache
 import xlang.compiler.semantic.bind.TypeResolver
+import xlang.compiler.semantic.structure.PackageTree
+import xlang.Diagnostics
 import xlang.util.ArrayList
 import xlang.util.string.String
 import xlang.util.string.StringBuilder
@@ -320,12 +322,15 @@ private fun materializedGenericTest() -> int
     classPath.push(listName.ref)
 
     val list: pointer<NormalType> = NormalType.resolved(packagePath, classPath, -1)
-    list.addTypeArgument(Type.fromNormal(NormalType.intType()))
+    val argument: pointer<Type> = Type.fromNormal(NormalType.intType())
+    list.addTypeArgument(argument)
 
-    val cache: pointer<TypeResolveCache> = new TypeResolveCache(null, null, null)
+    val diagnostics: pointer<Diagnostics> = new Diagnostics()
+    val cache: pointer<TypeResolveCache> =
+        new TypeResolveCache(null, new PackageTree(), diagnostics)
     val bound: pointer<Type> = TypeResolver.typeBind(Type.fromNormal(list), cache)
 
-    if bound == null:
+    if bound == null || bound.getHost() != list || diagnostics.hasError():
         return 1
 
     val resultPackage: pointer<ArrayList> = list.getPackagePath()
@@ -338,11 +343,19 @@ private fun materializedGenericTest() -> int
     val resultClass: pointer<ArrayList> = list.getClassPath()
 
     if resultClass == null || resultClass.length != 1 ||
-        !String.streq(nameAt(resultClass, 0), "List?I~"):
+        !String.streq(nameAt(resultClass, 0), "List"):
         return 3
 
-    if list.genericCount() != 0:
+    if list.genericCount() != 1:
         return 4
+
+    val retained: pointer<Type> = list.getTypeArgumentRef(0)
+
+    if retained == null || !retained.equals(argument):
+        return 5
+
+    if !hasMangling(list, "xlang.collections.List?I~"):
+        return 6
 
     return 0
 }

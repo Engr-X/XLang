@@ -249,6 +249,21 @@ struct Diagnostic
 
     // Diagnostic code for a class that is not visible from the current scope.
     static val CLASS_IS_NOT_VISIBLE: int = 25
+
+    // Diagnostic code for a module that cannot be found.
+    static val MODULE_NOT_FOUND: int = 26
+
+    // Diagnostic code for a function that is not visible from the current scope.
+    static val FUNCTION_IS_NOT_VISIBLE: int = 27
+
+    // Diagnostic code for a field that is not visible from the current scope.
+    static val FIELD_IS_NOT_VISIBLE: int = 28
+
+    // Diagnostic code for a function used where a static function is required.
+    static val FUNCTION_IS_NOT_STATIC: int = 29
+
+    // Diagnostic code for a field used where a static field is required.
+    static val FIELD_IS_NOT_STATIC: int = 30
     
 
     // Message for an invalid token.
@@ -328,6 +343,21 @@ struct Diagnostic
 
     // Message prefix for a class that is not visible from the current scope.
     static val CLASS_IS_NOT_VISIBLE_MSG: pointer<char> = "class is not visible: "
+
+    // Message prefix for a missing module; append the requested module name.
+    static val MODULE_NOT_FOUND_MSG: pointer<char> = "module not found: "
+
+    // Message prefix for an inaccessible function; append the function name.
+    static val FUNCTION_IS_NOT_VISIBLE_MSG: pointer<char> = "function is not visible: "
+
+    // Message prefix for an inaccessible field; append the field name.
+    static val FIELD_IS_NOT_VISIBLE_MSG: pointer<char> = "field is not visible: "
+
+    // Message prefix for a non-static function; append the function name.
+    static val FUNCTION_IS_NOT_STATIC_MSG: pointer<char> = "function is not static: "
+
+    // Message prefix for a non-static field; append the field name.
+    static val FIELD_IS_NOT_STATIC_MSG: pointer<char> = "field is not static: "
 
 
     /**

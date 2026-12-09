@@ -1,11 +1,37 @@
+/*
+ * Copyright (c) 2026 Di Wang
+ * SPDX-License-Identifier: MIT
+ *
+ *
+ *
+ *
+ *
+ *
+ *
+ *
+ *
+ *
+ *
+ *
+ *
+ *
+ *
+ *
+ *
+ */
+
 #file.outerClass("BoundTargetUtil")
 package xlang.compiler.semantic.util
 
+import xlang.Diagnostics
 import xlang.compiler.ImportAPI
+import xlang.compiler.parser.program.Field
+import xlang.compiler.parser.program.Function
 import xlang.compiler.parser.program.ImportDeclaration
 import xlang.compiler.parser.program.Struct
 import xlang.compiler.semantic.NormalizedProgram
 import xlang.compiler.semantic.structure.PackageNode
+import xlang.compiler.type.Type
 import xlang.util.ArrayList
 import xlang.util.HashSet
 
@@ -93,6 +119,63 @@ fun buildName(
         val importAPI: pointer<ImportAPI> = node.getImportAPI()
         return if importAPI == null: null else:
             importAPI.buildName(includePackage, includeClassPath, includeGeneric)
+    }
+
+    return null
+}
+
+
+// Finds the first matching public static field in a source or imported type.
+fun findField(
+    node: pointer<PackageNode>,
+    fieldName: pointer<char>,
+    type: pointer<Type>,
+    diagnostics: pointer<Diagnostics>
+) -> pointer<Field>
+{
+    if node == null:
+        return null
+
+    if node.isProgram() || node.isSubProgram():
+    {
+        val program: pointer<NormalizedProgram> = node.getProgram()
+        return if program == null: null else:
+            program.findField(fieldName, type, diagnostics)
+    }
+
+    if node.isImportedProgram() || node.isSubImportedProgram():
+    {
+        val importAPI: pointer<ImportAPI> = node.getImportAPI()
+        return if importAPI == null: null else:
+            importAPI.findField(fieldName, type, diagnostics)
+    }
+
+    return null
+}
+
+
+fun findFunction(
+    node: pointer<PackageNode>,
+    funcName: pointer<char>,
+    argsType: pointer<ArrayList>,
+    diagnostics: pointer<Diagnostics>
+) -> pointer<Function>
+{
+    if node == null:
+        return null
+
+    if node.isProgram() || node.isSubProgram():
+    {
+        val program: pointer<NormalizedProgram> = node.getProgram()
+        return if program == null: null else:
+            program.findFunction(funcName, argsType, diagnostics)
+    }
+
+    if node.isImportedProgram() || node.isSubImportedProgram():
+    {
+        val importAPI: pointer<ImportAPI> = node.getImportAPI()
+        return if importAPI == null: null else:
+            importAPI.findFunction(funcName, argsType, diagnostics)
     }
 
     return null

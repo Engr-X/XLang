@@ -22,10 +22,17 @@
 
 package xlang.compiler.semantic
 
+import xlang.Diagnostic
+import xlang.Diagnostics
 import xlang.SourceLocation
+import xlang.compiler.parser.program.Field
+import xlang.compiler.parser.program.Function
+import xlang.compiler.parser.program.FunctionParam
+import xlang.compiler.parser.program.FunctionParams
 import xlang.compiler.parser.program.ImportDeclaration
 import xlang.compiler.parser.program.Member
 import xlang.compiler.parser.program.MemberRegistry
+import xlang.compiler.parser.program.Modifier
 import xlang.compiler.parser.program.PackageDeclaration
 import xlang.compiler.parser.program.PreprocessSetting
 import xlang.compiler.parser.program.Struct
@@ -873,4 +880,293 @@ struct NormalizedProgram
      *                          import-declaration collection
      */
     fun getImports() -> pointer<ArrayList> = this.imports
+
+
+    /**
+     * Finds a field matching the specified name and type.
+     *
+     * Searches the variable registry for the first field whose name
+     * and declared type match the supplied arguments.
+     *
+     * Field types are compared using Type.equals. If a matching field
+     * is found, its visibility and static modifiers are validated.
+     *
+     * Fields that are not public are rejected with a FIELD_IS_NOT_VISIBLE
+     * diagnostic. Non-static fields are rejected with a FIELD_IS_NOT_STATIC
+     * diagnostic.
+     *
+     * If validation fails, null is returned. When diagnostics is
+     * available, the corresponding error is recorded with source
+     * locations obtained from the field's extra tokens.
+     *
+     * @param fieldName         the name of the field to locate.
+     * @param type              the expected type of the field.
+     * @param diagnostics       the diagnostic collection receiving
+     *                          visibility or static modifier errors,
+     *                          or null to suppress error reporting.
+     *
+     * @return                  the first matching Field instance if all
+     *                          validation checks succeed, or null otherwise.
+     *
+     * @note                    Field lookup requires an exact type match
+     *                          according to Type.equals.
+     *
+     * @note                    Visibility is checked before the static
+     *                          modifier requirement.
+     *
+     * @note                    Missing fields and invalid input arguments
+     *                          return null without generating diagnostics.
+     *
+     * @note                    The returned field is referenced directly
+     *                          without being copied or cloned.
+     */
+    fun findField(
+        fieldName: pointer<char>,
+        type: pointer<Type>,
+        diagnostics: pointer<Diagnostics>
+    ) -> pointer<Field>
+    {
+        if fieldName == null || type == null || this.variableRegistry == null:
+            return null
+
+        val fields: pointer<ArrayList> = this.variableRegistry.getMembers()
+
+        for (var i: int = 0; i < fields.length; i++):
+        {
+            val member: pointer<Member> = fields.get(i) as pointer<Member>
+
+            if member == null || !member.isField():
+                continue
+
+            val field: pointer<Field> = member.getHost() as pointer<Field>
+
+            if field == null || !String.streq(field.getFieldName(), fieldName):
+                continue
+
+            val fieldType: pointer<Type> = field.getFieldTypeRef()
+
+            if fieldType == null || !fieldType.equals(type):
+                continue
+
+            var code: int = 0
+            var prefix: pointer<char> = null
+
+            if !Modifier.isPublic(field.getModifiers()):
+            {
+                code = Diagnostic.FIELD_IS_NOT_VISIBLE
+                prefix = Diagnostic.FIELD_IS_NOT_VISIBLE_MSG
+            }
+            elif !Modifier.isStatic(field.getModifiers()):
+            {
+                code = Diagnostic.FIELD_IS_NOT_STATIC
+                prefix = Diagnostic.FIELD_IS_NOT_STATIC_MSG
+            }
+
+            if code != 0:
+            {
+                if diagnostics != null:
+                {
+                    val message: pointer<StringBuilder> = new StringBuilder(prefix)
+                    message.append(fieldName)
+                    diagnostics.push(Diagnostic.makeError(
+                        code,
+                        SourceLocation.fromTokens(null, field.getExtraTokens()),
+                        message.getText()))
+                }
+
+                return null
+            }
+
+            return field
+        }
+
+        return null
+    }
+
+
+    /**
+     * Finds a function matching the specified name and argument types.
+     *
+     * Searches the function registry for the first function whose name,
+     * parameter count, and parameter types match the supplied arguments.
+     *
+     * Parameter types are compared using Type.equals. The function's
+     * return type and modifiers are not considered during this lookup.
+     *
+     * If no direct match is found, the first argument is checked against
+     * the current program's resolved type. If they match, the search is
+     * repeated with the first argument removed, allowing functions to
+     * be resolved with an explicit receiver argument.
+     *
+     * @param funcName          the name of the function to locate.
+     * @param argsType          the ordered collection of argument types,
+     *                          or null if no arguments are provided.
+     *
+     * @return                  the first matching Function instance,
+     *                          or null if no matching function is found.
+     *
+     * @note                    This method performs type-based lookup only.
+     *                          Function accessibility and static requirements
+     *                          are not validated here.
+     *
+     * @note                    The returned function is referenced directly
+     *                          without being copied or cloned.
+     */
+    fun findFunction(
+        funcName: pointer<char>,
+        argsType: pointer<ArrayList>
+    ) -> pointer<Function>
+    {
+        if funcName == null || this.functionRegistry == null:
+            return null
+
+        val functions: pointer<ArrayList> = this.functionRegistry.getMembers()
+        val argumentCount: int = if argsType == null: 0 else: argsType.length
+
+        // step 2: check normally
+        for (var i: int = 0; i < functions.length; i++):
+        {
+            val member: pointer<Member> = functions.get(i) as pointer<Member>
+
+            if member == null || !member.isFunction():
+                continue
+
+            val function: pointer<Function> = member.getHost() as pointer<Function>
+
+            if function == null || !String.streq(function.getFunctionName(), funcName):
+                continue
+
+            val params: pointer<FunctionParams> = function.getParams()
+            val parameterCount: int = if params == null: 0 else: params.length()
+
+            if parameterCount != argumentCount:
+                continue
+
+            var matches: bool = true
+
+            // Match parameter types only; the return type is not part of the lookup.
+            for (var j: int = 0; j < argumentCount; j++):
+            {
+                val param: pointer<FunctionParam> = params.get(j)
+                val expected: pointer<Type> = if param == null: null else: param.getParamTypeRef()
+                val actual: pointer<Type> = argsType.get(j) as pointer<Type>
+
+                if expected == null || actual == null || !expected.equals(actual):
+                {
+                    matches = false
+                    break
+                }
+            }
+
+            if matches:
+                return function
+        }
+
+        // step3: check args0 equals this normal program?
+        if argumentCount > 0:
+        {
+            val receiverType: pointer<Type> = argsType.get(0) as pointer<Type>
+            val currentType: pointer<Type> = Type.fromNormal(
+                NormalType.resolved(this.packagePath, this.collectClassPath(), -1))
+
+            if receiverType != null && receiverType.equals(currentType):
+                return this.findFunction(funcName, argsType.extract(1, argumentCount))
+        }
+
+        return null
+    }
+
+
+    /**
+     * Finds a function and validates its accessibility and invocation requirements.
+     *
+     * The function is first resolved using the name and argument types
+     * through the basic findFunction method.
+     *
+     * Static functions must receive exactly the number of declared
+     * parameters. Instance functions may additionally receive one
+     * explicit receiver argument.
+     *
+     * Private functions are rejected with a FUNCTION_IS_NOT_VISIBLE
+     * diagnostic. Instance functions invoked without an explicit
+     * receiver argument are rejected with a FUNCTION_IS_NOT_STATIC
+     * diagnostic.
+     *
+     * If validation fails, null is returned. When diagnostics is
+     * available, the corresponding error is recorded with source
+     * locations obtained from the function's extra tokens.
+     *
+     * @param funcName          the name of the function to locate.
+     * @param argsType          the ordered collection of argument types,
+     *                          or null if no arguments are provided.
+     * @param diagnostics       the diagnostic collection receiving
+     *                          accessibility or invocation errors,
+     *                          or null to suppress error reporting.
+     *
+     * @return                  the matching Function instance if all
+     *                          validation checks succeed, or null otherwise.
+     *
+     * @note                    Private visibility is checked before
+     *                          the missing-receiver condition.
+     *
+     * @note                    Argument count mismatches return null
+     *                          without generating a diagnostic.
+     *
+     * @note                    The returned function is referenced directly
+     *                          without being copied or cloned.
+    */
+    fun findFunction(
+        funcName: pointer<char>,
+        argsType: pointer<ArrayList>,
+        diagnostics: pointer<Diagnostics>
+    ) -> pointer<Function>
+    {
+        val function: pointer<Function> = this.findFunction(funcName, argsType)
+
+        if function == null:
+            return null
+
+        val params: pointer<FunctionParams> = function.getParams()
+        val parameterCount: int = if params == null: 0 else: params.length()
+        val argumentCount: int = if argsType == null: 0 else: argsType.length
+        val isStatic: bool = Modifier.isStatic(function.getModifiers())
+
+        // An instance function accepts exactly one explicit receiver argument.
+        if isStatic && argumentCount != parameterCount:
+            return null
+
+        if !isStatic && argumentCount != parameterCount && argumentCount != parameterCount + 1:
+            return null
+
+        var code: int = 0
+        var prefix: pointer<char> = null
+
+        if Modifier.isPrivate(function.getModifiers()):
+        {
+            code = Diagnostic.FUNCTION_IS_NOT_VISIBLE
+            prefix = Diagnostic.FUNCTION_IS_NOT_VISIBLE_MSG
+        }
+        elif !isStatic && argumentCount == parameterCount:
+        {
+            code = Diagnostic.FUNCTION_IS_NOT_STATIC
+            prefix = Diagnostic.FUNCTION_IS_NOT_STATIC_MSG
+        }
+
+        if code != 0:
+        {
+            if diagnostics != null:
+            {
+                val message: pointer<StringBuilder> = new StringBuilder(prefix)
+                message.append(funcName)
+                diagnostics.push(Diagnostic.makeError(
+                    code,
+                    SourceLocation.fromTokens(null, function.getExtraTokens()),
+                    message.getText()))
+            }
+
+            return null
+        }
+
+        return function
+    }
 }

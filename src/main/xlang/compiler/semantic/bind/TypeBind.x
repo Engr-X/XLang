@@ -1,48 +1,33 @@
+/*
+ * Copyright (c) 2026 Di Wang
+ * SPDX-License-Identifier: MIT
+ *
+ *
+ *
+ *
+ *
+ *
+ *
+ *
+ *
+ *
+ *
+ *
+ *
+ *
+ *
+ *
+ *
+ */
+
 #file.outerClass("TypeBind")
 package xlang.compiler.semantic.bind
 
 import xlang.Diagnostics
-import xlang.compiler.parser.program.ImportDeclaration
-import xlang.compiler.parser.program.ImportedSymbol
-import xlang.compiler.parser.program.SelectiveImports
-import xlang.compiler.parser.expression.Assignment
-import xlang.compiler.parser.expression.Atom
-import xlang.compiler.parser.expression.ClassAccess
-import xlang.compiler.parser.expression.ConstructorCall
-import xlang.compiler.parser.expression.Expression
-import xlang.compiler.parser.expression.ExpressionTuple
-import xlang.compiler.parser.expression.FieldAccess
-import xlang.compiler.parser.expression.IndexAccess
-import xlang.compiler.parser.expression.ListLiteral
-import xlang.compiler.parser.expression.MethodAccess
-import xlang.compiler.parser.expression.TypeCast
-import xlang.compiler.parser.program.Annotation
-import xlang.compiler.parser.program.Field
-import xlang.compiler.parser.program.Function
-import xlang.compiler.parser.program.FunctionParam
-import xlang.compiler.parser.program.FunctionParams
-import xlang.compiler.parser.program.Member
-import xlang.compiler.parser.program.Modifier
-import xlang.compiler.parser.program.NamespaceImport
-import xlang.compiler.parser.program.PackageDeclaration
-import xlang.compiler.parser.program.PreprocessSetting
-import xlang.compiler.parser.program.Program
-import xlang.compiler.parser.program.Struct
-import xlang.compiler.parser.program.StructConstructor
-import xlang.compiler.parser.program.TemplateFunction
-import xlang.compiler.parser.program.TemplateStruct
-import xlang.compiler.parser.statement.ElseStatement
-import xlang.compiler.parser.statement.ExprListStatement
-import xlang.compiler.parser.statement.ExprStatement
-import xlang.compiler.parser.statement.ForStatement
-import xlang.compiler.parser.statement.ReturnStatement
-import xlang.compiler.parser.statement.Statement
-import xlang.compiler.parser.statement.VariableDefine
-import xlang.compiler.parser.statement.VariableDefines
-import xlang.compiler.parser.statement.WhileStatement
-import xlang.compiler.parser.stmtexpr.Block
-import xlang.compiler.parser.stmtexpr.IfElseExpression
-import xlang.compiler.parser.stmtexpr.IfExpression
+import xlang.compiler.parser.expression.*
+import xlang.compiler.parser.program.*
+import xlang.compiler.parser.statement.*
+import xlang.compiler.parser.stmtexpr.*
 import xlang.compiler.semantic.NormalizedProgram
 import xlang.compiler.semantic.structure.PackageTree
 import xlang.compiler.type.Type
