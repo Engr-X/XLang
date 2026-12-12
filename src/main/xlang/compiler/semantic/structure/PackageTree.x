@@ -148,9 +148,9 @@ struct PackageTree
         if hostImport == null || importAPI == null:
             return
 
-        for (var i: int = 0; i < importAPI.innerSize(); i++):
+        for (var i: int = 0; i < importAPI.childrenCount(); i++):
         {
-            val inner: pointer<ImportAPI> = importAPI.inner(i)
+            val inner: pointer<ImportAPI> = importAPI.getChild(i)
 
             if inner == null || inner.getTypeName() == null ||
                 hostImport.hasSubImport(inner.getTypeName()):
@@ -373,7 +373,6 @@ struct PackageTree
         // TODO
         return null
     }
-
 
 
     fun containProgram(path: pointer<ArrayList>) -> bool =

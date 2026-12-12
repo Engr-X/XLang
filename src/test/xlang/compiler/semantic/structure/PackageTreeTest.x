@@ -12,6 +12,7 @@ import xlang.compiler.parser.program.Struct
 import xlang.compiler.semantic.NormalizedProgram
 import xlang.compiler.semantic.structure.PackageNode
 import xlang.compiler.semantic.structure.PackageTree
+import xlang.compiler.type.NormalType
 import xlang.lexer.Token
 import xlang.lexer.TokenPosition
 import xlang.test.TestCase
@@ -55,19 +56,28 @@ fun genTest() -> pointer<TestGroup>
 private fun makeProgram(
     name: pointer<char>,
     packageDeclaration: pointer<PackageDeclaration>
+) -> pointer<NormalizedProgram> = makeProgram(name, packageDeclaration, null)
+
+
+private fun makeProgram(
+    name: pointer<char>,
+    packageDeclaration: pointer<PackageDeclaration>,
+    parrent: pointer<NormalizedProgram>
 ) -> pointer<NormalizedProgram> =
     NormalizedProgram.fromStruct(
         null,
         packageDeclaration,
         null,
-        new Struct(name, null))
+        new Struct(name, null),
+        parrent)
 
 
 private fun makeLocatedProgram(
     name: pointer<char>,
     packageDeclaration: pointer<PackageDeclaration>,
     offset: int,
-    line: int
+    line: int,
+    parrent: pointer<NormalizedProgram>
 ) -> pointer<NormalizedProgram>
 {
     val body: pointer<Struct> = new Struct(name, null)
@@ -79,7 +89,8 @@ private fun makeLocatedProgram(
         null,
         packageDeclaration,
         null,
-        body)
+        body,
+        parrent)
 }
 
 
@@ -90,14 +101,14 @@ private fun makePrograms() -> pointer<ArrayList>
     val outer: pointer<NormalizedProgram> =
         makeProgram("Outer", packageDeclaration)
     val inner: pointer<NormalizedProgram> =
-        makeProgram("Inner", packageDeclaration)
+        makeProgram("Inner", packageDeclaration, outer)
     val nested: pointer<NormalizedProgram> =
-        makeProgram("Nested", packageDeclaration)
+        makeProgram("Nested", packageDeclaration, inner)
     val sibling: pointer<NormalizedProgram> =
         makeProgram("Sibling", packageDeclaration)
 
-    inner.addChild(nested.setParent(inner))
-    outer.addChild(inner.setParent(outer))
+    inner.addChild(nested)
+    outer.addChild(inner)
 
     val result: pointer<ArrayList> = new ArrayList(sizeof(NormalizedProgram))
     result.push(outer)
@@ -129,12 +140,12 @@ private fun registerImportsTest() -> int
     val outer: pointer<ImportAPI> = new ImportAPI(
         packageDeclaration.getQualifiedName(),
         ImportAPI.STRUCT_TYPE,
-        "Outer")
+        String.split("Outer", NormalType.NAME_SPLITER), null, null, null)
     val inner: pointer<ImportAPI> = new ImportAPI(
         packageDeclaration.getQualifiedName(),
         ImportAPI.STRUCT_TYPE,
-        "Outer$Inner")
-    outer.pushInner(inner)
+        String.split("Outer$Inner", NormalType.NAME_SPLITER), null, null, null)
+    outer.addChild(inner)
 
     val imports: pointer<Imports> = new Imports()
     imports.push(outer)
@@ -160,7 +171,7 @@ private fun registerImportsTest() -> int
     if innerNode == null || !innerNode.isSubImportedProgram():
         return 3
 
-    val storedInner: pointer<ImportAPI> = storedOuter.inner(0)
+    val storedInner: pointer<ImportAPI> = storedOuter.getChild(0)
     return if storedInner != null && storedInner.getNode() == innerNode: 0 else: 4
 }
 
@@ -240,7 +251,7 @@ private fun registerTest() -> int
     imports.push(new ImportAPI(
         packageDeclaration.getQualifiedName(),
         ImportAPI.STRUCT_TYPE,
-        "ImportedType"))
+        String.split("ImportedType", NormalType.NAME_SPLITER), null, null, null))
 
     val tree: pointer<PackageTree> = new PackageTree()
     tree.register(programs, imports)
@@ -301,11 +312,11 @@ private fun containProgramTest() -> int
     val imported: pointer<ImportAPI> = new ImportAPI(
         packageDeclaration.getQualifiedName(),
         ImportAPI.STRUCT_TYPE,
-        "Imported")
-    imported.pushInner(new ImportAPI(
+        String.split("Imported", NormalType.NAME_SPLITER), null, null, null)
+    imported.addChild(new ImportAPI(
         packageDeclaration.getQualifiedName(),
         ImportAPI.STRUCT_TYPE,
-        "Imported$Nested"))
+        String.split("Imported$Nested", NormalType.NAME_SPLITER), null, null, null))
 
     val imports: pointer<Imports> = new Imports()
     imports.push(imported)
@@ -383,7 +394,8 @@ private fun packageNodeSlotsTest() -> int
     val programNode: pointer<PackageNode> =
         root.addProgram(makeProgram("Shared", null))
     val importNode: pointer<PackageNode> = root.addImportedProgram(
-        new ImportAPI(null, ImportAPI.STRUCT_TYPE, "Shared"))
+        new ImportAPI(null, ImportAPI.STRUCT_TYPE,
+            String.split("Shared", NormalType.NAME_SPLITER), null, null, null))
 
     if !root.hasPackage("Shared") || root.getPackage("Shared") != packageNode:
         return 1
@@ -401,7 +413,8 @@ private fun packageNodeSlotsTest() -> int
         return 5
 
     val subImportNode: pointer<PackageNode> = importNode.addSubImportedProgram(
-        new ImportAPI(null, ImportAPI.STRUCT_TYPE, "Inner"))
+        new ImportAPI(null, ImportAPI.STRUCT_TYPE,
+            String.split("Inner", NormalType.NAME_SPLITER), null, null, null))
     val subProgramNode: pointer<PackageNode> =
         programNode.addSubProgram(makeProgram("Inner", null))
 
@@ -434,7 +447,7 @@ private fun getNodesAtPathTest() -> int
     imports.push(new ImportAPI(
         packageDeclaration.getQualifiedName(),
         ImportAPI.STRUCT_TYPE,
-        "ArrayList"))
+        String.split("ArrayList", NormalType.NAME_SPLITER), null, null, null))
 
     val tree: pointer<PackageTree> = new PackageTree()
     tree.register(programs, imports)
@@ -500,7 +513,8 @@ private fun getChildrenTest() -> int
         root.addProgram(makeProgram("ArrayList", null))
     root.addProgram(makeProgram("HashMap", null))
     val imported: pointer<PackageNode> = root.addImportedProgram(
-        new ImportAPI(null, ImportAPI.STRUCT_TYPE, "String"))
+        new ImportAPI(null, ImportAPI.STRUCT_TYPE,
+            String.split("String", NormalType.NAME_SPLITER), null, null, null))
     val children: pointer<ArrayList> = root.getChildren()
 
     if children.length != 5:
@@ -562,7 +576,7 @@ private fun getChildrenTest() -> int
     imported.addSubImportedProgram(new ImportAPI(
         null,
         ImportAPI.STRUCT_TYPE,
-        "Builder"))
+        String.split("Builder", NormalType.NAME_SPLITER), null, null, null))
     val importChildren: pointer<ArrayList> = imported.getChildren()
 
     if importChildren.length != 1:
@@ -604,12 +618,12 @@ private fun checkPackageTreeTest() -> int
     val directPackage: pointer<PackageDeclaration> =
         new QualifiedName("com").push("wangdi").push("Math").toPackageDecl()
     val directFunction: pointer<NormalizedProgram> =
-        makeLocatedProgram("Function", directPackage, 10, 2)
+        makeLocatedProgram("Function", directPackage, 10, 2, null)
     val math: pointer<NormalizedProgram> =
-        makeLocatedProgram("Math", nestedPackage, 30, 4)
+        makeLocatedProgram("Math", nestedPackage, 30, 4, null)
     val nestedFunction: pointer<NormalizedProgram> =
-        makeLocatedProgram("Function", nestedPackage, 50, 6)
-    math.addChild(nestedFunction.setParent(math))
+        makeLocatedProgram("Function", nestedPackage, 50, 6, math)
+    math.addChild(nestedFunction)
 
     val duplicatePrograms: pointer<ArrayList> =
         new ArrayList(sizeof(NormalizedProgram))

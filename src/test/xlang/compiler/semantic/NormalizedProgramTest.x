@@ -162,6 +162,13 @@ private fun findFieldMissingTest() -> int
 private fun makeProgram(
     packageName: pointer<ArrayList>,
     name: pointer<char>
+) -> pointer<NormalizedProgram> = makeProgram(packageName, name, null)
+
+
+private fun makeProgram(
+    packageName: pointer<ArrayList>,
+    name: pointer<char>,
+    parrent: pointer<NormalizedProgram>
 ) -> pointer<NormalizedProgram>
 {
     val body: pointer<Struct> = new Struct(name, null)
@@ -169,7 +176,7 @@ private fun makeProgram(
             null
         else:
             new PackageDeclaration(packageName)
-    return NormalizedProgram.fromStruct(null, packageDeclaration, null, body)
+    return NormalizedProgram.fromStruct(null, packageDeclaration, null, body, parrent)
 }
 
 
@@ -189,8 +196,8 @@ private fun buildNameTest() -> int
     val xlangName: pointer<char> = "xlang"
     packageName.push(xlangName.ref)
     val list: pointer<NormalizedProgram> = makeProgram(packageName, "List")
-    val node: pointer<NormalizedProgram> = makeProgram(packageName, "Node")
-    list.addChild(node.setParent(list))
+    val node: pointer<NormalizedProgram> = makeProgram(packageName, "Node", list)
+    list.addChild(node)
 
     val ownName: pointer<ArrayList> = node.buildName(false, false, false)
     val packageOnly: pointer<ArrayList> = node.buildName(true, false, false)
@@ -231,8 +238,8 @@ private fun nestedNameTest() -> int
     packageName.push(xlangName.ref)
     packageName.push(collectionsName.ref)
     val map: pointer<NormalizedProgram> = makeProgram(packageName, "Map")
-    val entry: pointer<NormalizedProgram> = makeProgram(packageName, "Entry")
-    map.addChild(entry.setParent(map))
+    val entry: pointer<NormalizedProgram> = makeProgram(packageName, "Entry", map)
+    map.addChild(entry)
 
     val withoutCurrentGeneric: pointer<ArrayList> = entry.buildName(true, true, false)
     val complete: pointer<ArrayList> = entry.buildName(true, true, true)
@@ -319,8 +326,7 @@ private fun findFunctionNestedReceiverTest() -> int
 {
     val packagePath: pointer<ArrayList> = String.split("example.collections", ".")
     val outer: pointer<NormalizedProgram> = makeProgram(packagePath, "List")
-    val node: pointer<NormalizedProgram> = makeProgram(packagePath, "Node")
-    node.setParent(outer)
+    val node: pointer<NormalizedProgram> = makeProgram(packagePath, "Node", outer)
     val function: pointer<Function> = new Function("clear", new FunctionParams(), null)
     node.getFunctionRegistry().getMembers().push(Member.fromFunction(function))
     val args: pointer<ArrayList> = new ArrayList(sizeof(Type))

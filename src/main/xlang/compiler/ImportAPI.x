@@ -42,7 +42,7 @@ import xlang.util.string.String
 import xlang.util.string.StringBuilder
 
 
-// must demangle de types ... List?I~ -> List<int>
+// do not need demangle de types ... List?I~ -> List<int>
 struct ImportAPI
 {
     static val STRUCT_TYPE: int = 1
@@ -60,8 +60,6 @@ struct ImportAPI
 
     private var bodyType: int
 
-    private var bodyName: pointer<char>
-
     private var packageNode: pointer<PackageNode>
 
     private var functionRegistry: pointer<MemberRegistry>
@@ -70,12 +68,19 @@ struct ImportAPI
 
     private var constructorRegistry: pointer<MemberRegistry>
 
-    private var inner: pointer<ArrayList>
+    private var children: pointer<ArrayList>
 
     private var nameCache: pointer<ArrayList>
 
 
-    constructor(packagePath: pointer<ArrayList>, bodyType: int, typePathName: pointer<char>)
+    constructor(
+        packagePath: pointer<ArrayList>,
+        bodyType: int,
+        classPath: pointer<ArrayList>,
+        functionMembers: pointer<ArrayList>,
+        variableMembers: pointer<ArrayList>,
+        constructorMembers: pointer<ArrayList>
+    )
     {
         this.packagePath = if packagePath == null:
                 new ArrayList(sizeof(pointer<char>))
@@ -85,26 +90,15 @@ struct ImportAPI
         this.bodyType = bodyType
         this.packageNode = null
 
-        this.classPath = String.split(typePathName, NormalType.NAME_SPLITER)
-
-        if this.classPath.length <= 0:
-            this.bodyName = null
-        else:
-        {
-            val name: pointer<pointer<char>> =
-                this.classPath.get(this.classPath.length - 1) as pointer<pointer<char>>
-
-            if name == null:
-                this.bodyName = null
+        this.classPath = if classPath == null:
+                new ArrayList(sizeof(pointer<char>))
             else:
-                this.bodyName = name.deref
-        }
+                classPath
 
-        this.functionRegistry = new MemberRegistry(null)
-        this.variableRegistry = new MemberRegistry(null)
-        this.constructorRegistry = new MemberRegistry(null)
-        this.inner = new ArrayList(sizeof(ImportAPI))
-
+        this.functionRegistry = new MemberRegistry(functionMembers)
+        this.variableRegistry = new MemberRegistry(variableMembers)
+        this.constructorRegistry = new MemberRegistry(constructorMembers)
+        this.children = new ArrayList(sizeof(ImportAPI))
 
         this.nameCache = new ArrayList(sizeof(pointer<ArrayList>), 8, 1.0)
         val emptyName: pointer<ArrayList> = null
@@ -114,7 +108,29 @@ struct ImportAPI
     }
 
 
+    fun setNode(node: pointer<PackageNode>) -> pointer<ImportAPI>
+    {
+        this.packageNode = node
+        return this
+    }
+
+
+    fun getNode() -> pointer<PackageNode> = this.packageNode
+
+
     fun getBodyType() -> int = this.bodyType
+
+
+    fun getBodyName() -> pointer<char>
+    {
+        if this.classPath == null || this.classPath.length <= 0:
+            return null
+
+        val name: pointer<pointer<char>> =
+            this.classPath.get(this.classPath.length - 1) as pointer<pointer<char>>
+
+        return if name == null: null else: name.deref
+    }
 
 
     fun getPackage() -> pointer<ArrayList> = this.packagePath
@@ -137,8 +153,8 @@ struct ImportAPI
      * @return                    an ArrayList containing the constructed
      *                            name components.
      *
-     * @note                      The class path is collected and cached
-     *                            before being passed to NormalType.buildName.
+     * @note                      The supplied class path includes the current
+     *                            class name as its final component.
      */
     fun buildName(
         containPackage: bool,
@@ -213,16 +229,6 @@ struct ImportAPI
     fun getPackTypeName() -> pointer<ArrayList> = this.buildName(true, true, false)
 
 
-    fun setNode(node: pointer<PackageNode>) -> pointer<ImportAPI>
-    {
-        this.packageNode = node
-        return this
-    }
-
-
-    fun getNode() -> pointer<PackageNode> = this.packageNode
-
-
     fun getFunctionRegistry() -> pointer<MemberRegistry> = this.functionRegistry
 
 
@@ -232,17 +238,17 @@ struct ImportAPI
     fun getConstructorRegistry() -> pointer<MemberRegistry> = this.constructorRegistry
 
 
-    fun innerSize() -> int = this.inner.length
+    fun childrenCount() -> int = this.children.length
 
 
-    fun inner(index: int) -> pointer<ImportAPI> =
-        this.inner.get(index) as pointer<ImportAPI>
+    fun getChild(index: int) -> pointer<ImportAPI> =
+        this.children.get(index) as pointer<ImportAPI>
 
 
-    fun pushInner(importAPI: pointer<ImportAPI>) -> pointer<ImportAPI>
+    fun addChild(importAPI: pointer<ImportAPI>) -> pointer<ImportAPI>
     {
         if importAPI != null:
-            this.inner.push(importAPI)
+            this.children.push(importAPI)
 
         return this
     }

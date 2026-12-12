@@ -25,6 +25,7 @@ package xlang.compiler.semantic
 import xlang.Diagnostic
 import xlang.Diagnostics
 import xlang.SourceLocation
+import xlang.compiler.ImportAPI
 import xlang.compiler.parser.program.Field
 import xlang.compiler.parser.program.Function
 import xlang.compiler.parser.program.FunctionParam
@@ -231,13 +232,15 @@ struct NormalizedProgram
      *                          {@code null} to create an empty collection
      * @param body              a pointer to the structure declaration, or
      *                          {@code null} if no structure body is available
+     * @param parrent           the enclosing normalized program, or null for a top-level program
      * @return                  a pointer to the newly created normalized program
      */
     static fun fromStruct(
         preprocessSettings: pointer<ArrayList>,
         packageDeclaration: pointer<PackageDeclaration>,
         imports: pointer<ArrayList>,
-        body: pointer<Struct>
+        body: pointer<Struct>,
+        parrent: pointer<NormalizedProgram>
     ) -> pointer<NormalizedProgram>
     {
         val functionRegistry: pointer<MemberRegistry> = NormalizedProgram.functionRegistryFrom(body)
@@ -251,45 +254,12 @@ struct NormalizedProgram
             body,
             functionRegistry.getMembers(),
             variableRegistry.getMembers(),
-            constructorRegistry.getMembers())
-
-        result.bodyName = if body == null:
-                null
-            else:
-                body.getStructName()
+            constructorRegistry.getMembers(),
+            parrent)
 
         return result
     }
 
-
-    /**
-     * Normalized package-name components for this program.
-     *
-     * <p>The representation matches {@code ImportAPI}: each item is a
-     * {@code pointer<char>} slot stored inside an {@code ArrayList}.</p>
-     */
-    private var packagePath: pointer<ArrayList>
-
-    /**
-     * Stores the class path associated with this type.
-     *
-     * The path is represented as an ordered collection of class name
-     * components, including the enclosing classes and the type name.
-     */
-    private var classPath: pointer<ArrayList>
-
-    /**
-     * The type of declaration body represented by this normalized program.
-     */
-    private var bodyType: int
-
-    /**
-     * Normalized declaration body name.
-     *
-     * <p>For a struct body, this is the struct name. A {@code null} value means
-     * the body has no normalized name yet.</p>
-     */
-    private var bodyName: pointer<char>
 
     /**
      * Raw declaration body referenced by this normalized program.
@@ -301,21 +271,12 @@ struct NormalizedProgram
     private var host: pointer<*>
 
     /**
-     * Registry containing function members declared by the body.
-     */
-    private var functionRegistry: pointer<MemberRegistry>
-
-    /**
-     * Registry containing variable-like members declared by the body.
+     * Stores the shared type metadata and member registries for this program.
      *
-     * <p>Struct fields are treated as variables in the import API layer.</p>
+     * Name construction and member lookup are delegated to this ImportAPI,
+     * while the source AST and compilation context remain in NormalizedProgram.
      */
-    private var variableRegistry: pointer<MemberRegistry>
-
-    /**
-     * Registry containing constructor members declared by the body.
-     */
-    private var constructorRegistry: pointer<MemberRegistry>
+    private var inner: pointer<ImportAPI>
 
     /**
      * The ordered collection of preprocessing settings associated with the
@@ -357,26 +318,6 @@ struct NormalizedProgram
      */
     private var children: pointer<HashMap>
 
-    /**
-     * References the node representing this program in the package tree.
-     *
-     * <p>The reference remains null until this program is registered in a
-     * package tree.</p>
-     */
-    private var packageNode: pointer<PackageNode>
-
-    /**
-     * Stores the cached name strings of this program.
-     *
-     * The cache is represented as an ArrayList containing up to eight
-     * string pointers, corresponding to different combinations of
-     * package, enclosing class, and generic name components.
-     *
-     * Each entry stores a previously constructed null-terminated name.
-     *
-     * @note                    Cache entries are populated lazily by getName.
-     */
-    private var nameCache: pointer<ArrayList>
 
     /**
      * Creates a normalized program from the specified top-level program
@@ -415,6 +356,7 @@ struct NormalizedProgram
      * @param variableMembers   a pointer to the normalized variable-member list
      * @param constructorMembers
      *                          a pointer to the normalized constructor-member list
+     * @param parrent           the enclosing normalized program, or null for a top-level program
      */
     private constructor(
         preprocessSettings: pointer<ArrayList>,
@@ -424,7 +366,8 @@ struct NormalizedProgram
         host: pointer<*>,
         functionMembers: pointer<ArrayList>,
         variableMembers: pointer<ArrayList>,
-        constructorMembers: pointer<ArrayList>
+        constructorMembers: pointer<ArrayList>,
+        parrent: pointer<NormalizedProgram>
     )
     {
         this.preprocessSettings = if preprocessSettings == null:
@@ -432,50 +375,43 @@ struct NormalizedProgram
             else:
                 preprocessSettings
 
-        this.packagePath = if packageDeclaration == null:
-                new ArrayList(sizeof(pointer<char>))
+        val packagePath: pointer<ArrayList> = if packageDeclaration == null:
+                null
             else:
                 packageDeclaration.getQualifiedName()
-
-        this.classPath = null
 
         this.imports = if imports == null:
                 new ArrayList(sizeof(ImportDeclaration))
             else:
                 imports
 
-        this.bodyType = bodyType
-        this.bodyName = null
         this.host = host
-        this.functionRegistry = new MemberRegistry(functionMembers)
-        this.variableRegistry = new MemberRegistry(variableMembers)
-        this.constructorRegistry = new MemberRegistry(constructorMembers)
         this.children = null
-        this.parrent = null
-        this.packageNode = null
+        this.parrent = parrent
 
+        val classPath: pointer<ArrayList> = if parrent == null:
+                new ArrayList(sizeof(pointer<char>))
+            else:
+                parrent.collectClassPath()
 
-        this.nameCache = new ArrayList(sizeof(pointer<ArrayList>), 8, 1.0)
-        val emptyName: pointer<ArrayList> = null
+        if bodyType == STRUCT_TYPE && host != null:
+        {
+            val body: pointer<Struct> = host as pointer<Struct>
+            val bodyName: pointer<char> = body.getStructName()
 
-        for (var i: int = 0; i < 8; i++):
-            this.nameCache.push(emptyName.ref)
+            if bodyName != null:
+                classPath.push(bodyName.ref)
+        }
+
+        this.inner = new ImportAPI(
+            packagePath,
+            bodyType,
+            classPath,
+            functionMembers,
+            variableMembers,
+            constructorMembers)
     }
-
-
-    /**
-     * Sets the normalized program that owns this program.
-     *
-     * @param parent            the parent program, or null to detach this
-     *                          program
-     * @return                  this normalized program
-     */
-    fun setParent(parent: pointer<NormalizedProgram>) -> pointer<NormalizedProgram>
-    {
-        this.parrent = parent
-        return this
-    }
-
+    
 
     /**
      * Returns the normalized program that owns this program.
@@ -495,7 +431,7 @@ struct NormalizedProgram
      */
     fun setNode(node: pointer<PackageNode>) -> pointer<NormalizedProgram>
     {
-        this.packageNode = node
+        this.inner.setNode(node)
         return this
     }
 
@@ -506,7 +442,7 @@ struct NormalizedProgram
      * @return                  the corresponding package node, or null before
      *                          package-tree registration
      */
-    fun getNode() -> pointer<PackageNode> = this.packageNode
+    fun getNode() -> pointer<PackageNode> = this.inner.getNode()
 
 
     /**
@@ -592,7 +528,7 @@ struct NormalizedProgram
      * @note                    The collection is returned directly
      *                          without being copied or cloned.
      */
-    fun getPackage() -> pointer<ArrayList> = this.packagePath
+    fun getPackage() -> pointer<ArrayList> = this.inner.getPackage()
 
 
     /**
@@ -601,72 +537,44 @@ struct NormalizedProgram
      * @return                  the integer identifier representing
      *                          the normalized body type.
      */
-    fun getBodyType() -> int = this.bodyType
+    fun getBodyType() -> int = this.inner.getBodyType()
 
 
-    /**
-     * Recursively collects the class path of the specified program.
-     *
-     * Traverses the parent program hierarchy from the outermost
-     * program to the current program, appending each non-null body
-     * name to the destination collection.
-     *
-     * @param currentProgram     the program whose class path is collected.
-     * @param dest               the destination collection receiving
-     *                           the ordered class name components.
-     *
-     * @note                     Null programs and destination collections
-     *                           are ignored.
-     *
-     * @note                     Class names are stored by reference
-     *                           without being copied or cloned.
-     */
-    private fun collectClassPath(
-        currentProgram: pointer<NormalizedProgram>,
-        dest: pointer<ArrayList>
-    )
-    {
-        if currentProgram == null || dest == null:
-            return
-
-        if currentProgram.parrent != null:
-            this.collectClassPath(currentProgram.parrent, dest)
-
-        if currentProgram.bodyName != null:
-            dest.push(currentProgram.bodyName.ref)
-    }
+    fun getBodyName() -> pointer<char> = this.inner.getBodyName()
 
 
     /**
      * Retrieves the complete class path of this program.
      *
-     * If the class path has already been collected, the cached
-     * collection is returned directly.
-     *
-     * Otherwise, a new collection is created and populated by
-     * recursively traversing the parent program hierarchy.
+     * A new collection is populated by iteratively traversing
+     * the current parent program hierarchy.
      *
      * The resulting path contains the class names in order
      * from the outermost enclosing class to the current class.
      *
-     * @return                   the cached or newly constructed ArrayList
+     * @return                   a newly constructed ArrayList
      *                           containing the ordered class name components.
-     *
-     * @note                     The collected class path is cached for
-     *                           subsequent calls.
-     *
-     * @note                     Changes to the program hierarchy or body
-     *                           names are not automatically reflected
-     *                           after the class path has been cached.
      */
     private fun collectClassPath() -> pointer<ArrayList>
     {
-        if this.classPath != null:
-            return this.classPath
+        val names: pointer<ArrayList> = new ArrayList(sizeof(pointer<char>))
+        var current: pointer<NormalizedProgram> = this
+
+        while current != null:
+        {
+            val name: pointer<char> = current.inner.getTypeName()
+
+            if name != null:
+                names.push(name.ref)
+
+            current = current.parrent
+        }
 
         val result: pointer<ArrayList> = new ArrayList(sizeof(pointer<char>))
-        this.collectClassPath(this, result)
-        this.classPath = result
+
+        for (var i: int = names.length - 1; i >= 0; i--):
+            result.push(names.get(i))
+
         return result
     }
 
@@ -674,8 +582,7 @@ struct NormalizedProgram
     /**
      * Builds the qualified name of this program.
      *
-     * The name is constructed from the program's package path and
-     * class hierarchy using NormalType.buildName.
+     * Name construction is delegated to the contained ImportAPI.
      *
      * The supplied flags control whether package components,
      * enclosing class names, and generic type information
@@ -688,36 +595,14 @@ struct NormalizedProgram
      * @return                    an ArrayList containing the constructed
      *                            name components.
      *
-     * @note                      The class path is collected and cached
-     *                            before being passed to NormalType.buildName.
+     * @note                      Name results are cached by ImportAPI.
      */
     fun buildName(
         containPackage: bool,
         containOuterClass: bool,
         containGeneric: bool
-    ) -> pointer<ArrayList>
-    {
-        val cacheIndex: int =
-            (if containPackage: 4 else: 0) +
-            (if containOuterClass: 2 else: 0) +
-            (if containGeneric: 1 else: 0)
-
-        val cachedName: pointer<pointer<ArrayList>> =
-            this.nameCache.get(cacheIndex) as pointer<pointer<ArrayList>>
-
-        if cachedName != null && cachedName.deref != null:
-            return cachedName.deref
-
-        val result: pointer<ArrayList> = NormalType.buildName(
-            this.packagePath,
-            this.collectClassPath(),
-            containPackage,
-            containOuterClass,
-            containGeneric)
-
-        this.nameCache.set(cacheIndex, result.ref)
-        return result
-    }
+    ) -> pointer<ArrayList> =
+        this.inner.buildName(containPackage, containOuterClass, containGeneric)
 
 
     /**
@@ -730,21 +615,9 @@ struct NormalizedProgram
      *                          program, including generic type information,
      *                          or null if name construction fails.
      *
-     * @note                    The name is retrieved through getName
-     *                          and may be returned from its internal cache.
+     * @note                    Name lookup is delegated to the contained ImportAPI.
      */
-    fun getTypeName() -> pointer<char>
-    {
-        val names: pointer<ArrayList> = this.buildName(false, false, true)
-
-        if names == null || names.length <= 0:
-            return null
-
-        val name: pointer<pointer<char>> =
-            names.get(names.length - 1) as pointer<pointer<char>>
-
-        return if name == null: null else: name.deref
-    }
+    fun getTypeName() -> pointer<char> = this.inner.getTypeName()
 
 
     /**
@@ -759,9 +632,9 @@ struct NormalizedProgram
      *                          type name components without generic information,
      *                          or null if name construction fails.
      *
-     * @note                    Name construction is delegated to buildName.
+     * @note                    Name construction is delegated to the contained ImportAPI.
      */
-    fun getPackTypeName() -> pointer<ArrayList> = this.buildName(true, true, false)
+    fun getPackTypeName() -> pointer<ArrayList> = this.inner.getPackTypeName()
        
 
     /**
@@ -788,7 +661,7 @@ struct NormalizedProgram
      */
     fun getSourceLocation() -> pointer<SourceLocation>
     {
-        if this.bodyType != STRUCT_TYPE || this.host == null || this.bodyName == null:
+        if this.getBodyType() != STRUCT_TYPE || this.host == null || this.getBodyName() == null:
             return null
 
         val body: pointer<Struct> = this.host as pointer<Struct>
@@ -799,7 +672,7 @@ struct NormalizedProgram
             val token: pointer<Token> = tokens.get(i) as pointer<Token>
 
             if token != null && token.pos != null &&
-                String.streq(token.text, this.bodyName):
+                String.streq(token.text, this.getBodyName()):
                 return new SourceLocation(
                     null,
                     token.pos.offset,
@@ -813,15 +686,15 @@ struct NormalizedProgram
 
 
     // Returns the registry containing function members.
-    fun getFunctionRegistry() -> pointer<MemberRegistry> = this.functionRegistry
+    fun getFunctionRegistry() -> pointer<MemberRegistry> = this.inner.getFunctionRegistry()
 
 
     // Returns the registry containing variable-like members.
-    fun getVariableRegistry() -> pointer<MemberRegistry> = this.variableRegistry
+    fun getVariableRegistry() -> pointer<MemberRegistry> = this.inner.getVariableRegistry()
 
 
     // Returns the registry containing constructor members.
-    fun getConstructorRegistry() -> pointer<MemberRegistry> = this.constructorRegistry
+    fun getConstructorRegistry() -> pointer<MemberRegistry> = this.inner.getConstructorRegistry()
 
 
     /**
@@ -856,10 +729,10 @@ struct NormalizedProgram
      *                          the normalized package-name component list
      */
     fun getPackageDeclaration() -> pointer<PackageDeclaration> =
-        if this.packagePath == null:
+        if this.getPackage() == null:
             null
         else:
-            new PackageDeclaration(this.packagePath.clone())
+            new PackageDeclaration(this.getPackage().clone())
 
 
     /**
@@ -924,64 +797,7 @@ struct NormalizedProgram
         fieldName: pointer<char>,
         type: pointer<Type>,
         diagnostics: pointer<Diagnostics>
-    ) -> pointer<Field>
-    {
-        if fieldName == null || type == null || this.variableRegistry == null:
-            return null
-
-        val fields: pointer<ArrayList> = this.variableRegistry.getMembers()
-
-        for (var i: int = 0; i < fields.length; i++):
-        {
-            val member: pointer<Member> = fields.get(i) as pointer<Member>
-
-            if member == null || !member.isField():
-                continue
-
-            val field: pointer<Field> = member.getHost() as pointer<Field>
-
-            if field == null || !String.streq(field.getFieldName(), fieldName):
-                continue
-
-            val fieldType: pointer<Type> = field.getFieldTypeRef()
-
-            if fieldType == null || !fieldType.equals(type):
-                continue
-
-            var code: int = 0
-            var prefix: pointer<char> = null
-
-            if !Modifier.isPublic(field.getModifiers()):
-            {
-                code = Diagnostic.FIELD_IS_NOT_VISIBLE
-                prefix = Diagnostic.FIELD_IS_NOT_VISIBLE_MSG
-            }
-            elif !Modifier.isStatic(field.getModifiers()):
-            {
-                code = Diagnostic.FIELD_IS_NOT_STATIC
-                prefix = Diagnostic.FIELD_IS_NOT_STATIC_MSG
-            }
-
-            if code != 0:
-            {
-                if diagnostics != null:
-                {
-                    val message: pointer<StringBuilder> = new StringBuilder(prefix)
-                    message.append(fieldName)
-                    diagnostics.push(Diagnostic.makeError(
-                        code,
-                        SourceLocation.fromTokens(null, field.getExtraTokens()),
-                        message.getText()))
-                }
-
-                return null
-            }
-
-            return field
-        }
-
-        return null
-    }
+    ) -> pointer<Field> = this.inner.findField(fieldName, type, diagnostics)
 
 
     /**
@@ -1015,66 +831,7 @@ struct NormalizedProgram
     fun findFunction(
         funcName: pointer<char>,
         argsType: pointer<ArrayList>
-    ) -> pointer<Function>
-    {
-        if funcName == null || this.functionRegistry == null:
-            return null
-
-        val functions: pointer<ArrayList> = this.functionRegistry.getMembers()
-        val argumentCount: int = if argsType == null: 0 else: argsType.length
-
-        // step 2: check normally
-        for (var i: int = 0; i < functions.length; i++):
-        {
-            val member: pointer<Member> = functions.get(i) as pointer<Member>
-
-            if member == null || !member.isFunction():
-                continue
-
-            val function: pointer<Function> = member.getHost() as pointer<Function>
-
-            if function == null || !String.streq(function.getFunctionName(), funcName):
-                continue
-
-            val params: pointer<FunctionParams> = function.getParams()
-            val parameterCount: int = if params == null: 0 else: params.length()
-
-            if parameterCount != argumentCount:
-                continue
-
-            var matches: bool = true
-
-            // Match parameter types only; the return type is not part of the lookup.
-            for (var j: int = 0; j < argumentCount; j++):
-            {
-                val param: pointer<FunctionParam> = params.get(j)
-                val expected: pointer<Type> = if param == null: null else: param.getParamTypeRef()
-                val actual: pointer<Type> = argsType.get(j) as pointer<Type>
-
-                if expected == null || actual == null || !expected.equals(actual):
-                {
-                    matches = false
-                    break
-                }
-            }
-
-            if matches:
-                return function
-        }
-
-        // step3: check args0 equals this normal program?
-        if argumentCount > 0:
-        {
-            val receiverType: pointer<Type> = argsType.get(0) as pointer<Type>
-            val currentType: pointer<Type> = Type.fromNormal(
-                NormalType.resolved(this.packagePath, this.collectClassPath(), -1))
-
-            if receiverType != null && receiverType.equals(currentType):
-                return this.findFunction(funcName, argsType.extract(1, argumentCount))
-        }
-
-        return null
-    }
+    ) -> pointer<Function> = this.inner.findFunction(funcName, argsType)
 
 
     /**
@@ -1119,54 +876,5 @@ struct NormalizedProgram
         funcName: pointer<char>,
         argsType: pointer<ArrayList>,
         diagnostics: pointer<Diagnostics>
-    ) -> pointer<Function>
-    {
-        val function: pointer<Function> = this.findFunction(funcName, argsType)
-
-        if function == null:
-            return null
-
-        val params: pointer<FunctionParams> = function.getParams()
-        val parameterCount: int = if params == null: 0 else: params.length()
-        val argumentCount: int = if argsType == null: 0 else: argsType.length
-        val isStatic: bool = Modifier.isStatic(function.getModifiers())
-
-        // An instance function accepts exactly one explicit receiver argument.
-        if isStatic && argumentCount != parameterCount:
-            return null
-
-        if !isStatic && argumentCount != parameterCount && argumentCount != parameterCount + 1:
-            return null
-
-        var code: int = 0
-        var prefix: pointer<char> = null
-
-        if Modifier.isPrivate(function.getModifiers()):
-        {
-            code = Diagnostic.FUNCTION_IS_NOT_VISIBLE
-            prefix = Diagnostic.FUNCTION_IS_NOT_VISIBLE_MSG
-        }
-        elif !isStatic && argumentCount == parameterCount:
-        {
-            code = Diagnostic.FUNCTION_IS_NOT_STATIC
-            prefix = Diagnostic.FUNCTION_IS_NOT_STATIC_MSG
-        }
-
-        if code != 0:
-        {
-            if diagnostics != null:
-            {
-                val message: pointer<StringBuilder> = new StringBuilder(prefix)
-                message.append(funcName)
-                diagnostics.push(Diagnostic.makeError(
-                    code,
-                    SourceLocation.fromTokens(null, function.getExtraTokens()),
-                    message.getText()))
-            }
-
-            return null
-        }
-
-        return function
-    }
+    ) -> pointer<Function> = this.inner.findFunction(funcName, argsType, diagnostics)
 }

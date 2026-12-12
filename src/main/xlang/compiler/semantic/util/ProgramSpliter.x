@@ -186,7 +186,8 @@ private fun splitTypeDecl(
         outer.getPreprocessSettings(),
         outer.getPackageDeclaration(),
         outer.getImports(),
-        rebuiltStruct)
+        rebuiltStruct,
+        outer.getParrent())
 
     for (var i: int = 0; i < nestedStructs.length; i++):
     {
@@ -195,14 +196,12 @@ private fun splitTypeDecl(
             outer.getPreprocessSettings(),
             outer.getPackageDeclaration(),
             outer.getImports(),
-            nestedStruct)
+            nestedStruct,
+            result)
         val child: pointer<NormalizedProgram> = splitTypeDecl(nestedProgram, null)
 
         if child != null:
-        {
-            child.setParent(result)
             result.addChild(child)
-        }
     }
 
     if dest != null:
@@ -282,7 +281,8 @@ private fun splitProgram(
             preprocessSettings,
             program.getPackageDeclaration(),
             newImports.clone(),
-            structItem)
+            structItem,
+            null)
 
         splitTypeDecl(normalizedProgram, result)
     }
@@ -317,7 +317,8 @@ private fun splitProgram(
         preprocessSettings,
         program.getPackageDeclaration(),
         imports,
-        outerClass)
+        outerClass,
+        null)
 
     splitTypeDecl(normalizedOuterClass, result)
 

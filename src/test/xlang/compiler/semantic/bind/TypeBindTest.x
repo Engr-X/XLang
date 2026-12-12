@@ -59,7 +59,7 @@ private fun makeProgram(
     val packagePath: pointer<ArrayList> = new ArrayList(sizeof(pointer<char>))
     packagePath.push(packageName.ref)
     val declaration: pointer<PackageDeclaration> = new PackageDeclaration(packagePath)
-    return NormalizedProgram.fromStruct(null, declaration, null, body)
+    return NormalizedProgram.fromStruct(null, declaration, null, body, null)
 }
 
 
