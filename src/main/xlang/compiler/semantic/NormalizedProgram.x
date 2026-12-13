@@ -276,7 +276,7 @@ struct NormalizedProgram
      * Name construction and member lookup are delegated to this ImportAPI,
      * while the source AST and compilation context remain in NormalizedProgram.
      */
-    private var inner: pointer<ImportAPI>
+    private var api: pointer<ImportAPI>
 
     /**
      * The ordered collection of preprocessing settings associated with the
@@ -403,7 +403,7 @@ struct NormalizedProgram
                 classPath.push(bodyName.ref)
         }
 
-        this.inner = new ImportAPI(
+        this.api = new ImportAPI(
             packagePath,
             bodyType,
             classPath,
@@ -431,7 +431,7 @@ struct NormalizedProgram
      */
     fun setNode(node: pointer<PackageNode>) -> pointer<NormalizedProgram>
     {
-        this.inner.setNode(node)
+        this.api.setNode(node)
         return this
     }
 
@@ -442,7 +442,7 @@ struct NormalizedProgram
      * @return                  the corresponding package node, or null before
      *                          package-tree registration
      */
-    fun getNode() -> pointer<PackageNode> = this.inner.getNode()
+    fun getNode() -> pointer<PackageNode> = this.api.getNode()
 
 
     /**
@@ -528,7 +528,7 @@ struct NormalizedProgram
      * @note                    The collection is returned directly
      *                          without being copied or cloned.
      */
-    fun getPackage() -> pointer<ArrayList> = this.inner.getPackage()
+    fun getPackage() -> pointer<ArrayList> = this.api.getPackage()
 
 
     /**
@@ -537,10 +537,10 @@ struct NormalizedProgram
      * @return                  the integer identifier representing
      *                          the normalized body type.
      */
-    fun getBodyType() -> int = this.inner.getBodyType()
+    fun getBodyType() -> int = this.api.getBodyType()
 
 
-    fun getBodyName() -> pointer<char> = this.inner.getBodyName()
+    fun getBodyName() -> pointer<char> = this.api.getBodyName()
 
 
     /**
@@ -562,7 +562,7 @@ struct NormalizedProgram
 
         while current != null:
         {
-            val name: pointer<char> = current.inner.getTypeName()
+            val name: pointer<char> = current.api.getTypeName()
 
             if name != null:
                 names.push(name.ref)
@@ -602,7 +602,7 @@ struct NormalizedProgram
         containOuterClass: bool,
         containGeneric: bool
     ) -> pointer<ArrayList> =
-        this.inner.buildName(containPackage, containOuterClass, containGeneric)
+        this.api.buildName(containPackage, containOuterClass, containGeneric)
 
 
     /**
@@ -617,7 +617,7 @@ struct NormalizedProgram
      *
      * @note                    Name lookup is delegated to the contained ImportAPI.
      */
-    fun getTypeName() -> pointer<char> = this.inner.getTypeName()
+    fun getTypeName() -> pointer<char> = this.api.getTypeName()
 
 
     /**
@@ -634,7 +634,7 @@ struct NormalizedProgram
      *
      * @note                    Name construction is delegated to the contained ImportAPI.
      */
-    fun getPackTypeName() -> pointer<ArrayList> = this.inner.getPackTypeName()
+    fun getPackTypeName() -> pointer<ArrayList> = this.api.getPackTypeName()
        
 
     /**
@@ -686,15 +686,15 @@ struct NormalizedProgram
 
 
     // Returns the registry containing function members.
-    fun getFunctionRegistry() -> pointer<MemberRegistry> = this.inner.getFunctionRegistry()
+    fun getFunctionRegistry() -> pointer<MemberRegistry> = this.api.getFunctionRegistry()
 
 
     // Returns the registry containing variable-like members.
-    fun getVariableRegistry() -> pointer<MemberRegistry> = this.inner.getVariableRegistry()
+    fun getVariableRegistry() -> pointer<MemberRegistry> = this.api.getVariableRegistry()
 
 
     // Returns the registry containing constructor members.
-    fun getConstructorRegistry() -> pointer<MemberRegistry> = this.inner.getConstructorRegistry()
+    fun getConstructorRegistry() -> pointer<MemberRegistry> = this.api.getConstructorRegistry()
 
 
     /**
@@ -797,7 +797,7 @@ struct NormalizedProgram
         fieldName: pointer<char>,
         type: pointer<Type>,
         diagnostics: pointer<Diagnostics>
-    ) -> pointer<Field> = this.inner.findField(fieldName, type, diagnostics)
+    ) -> pointer<Field> = this.api.findField(fieldName, type, diagnostics)
 
 
     /**
@@ -831,7 +831,7 @@ struct NormalizedProgram
     fun findFunction(
         funcName: pointer<char>,
         argsType: pointer<ArrayList>
-    ) -> pointer<Function> = this.inner.findFunction(funcName, argsType)
+    ) -> pointer<Function> = this.api.findFunction(funcName, argsType)
 
 
     /**
@@ -876,5 +876,36 @@ struct NormalizedProgram
         funcName: pointer<char>,
         argsType: pointer<ArrayList>,
         diagnostics: pointer<Diagnostics>
-    ) -> pointer<Function> = this.inner.findFunction(funcName, argsType, diagnostics)
+    ) -> pointer<Function> = this.api.findFunction(funcName, argsType, diagnostics)
+
+
+    /**
+     * Retrieves all publicly accessible members of this program.
+     *
+     * Searches the function and variable registries for members
+     * representing functions and fields, respectively.
+     *
+     * Only members whose underlying function or field has the
+     * public modifier are included in the resulting collection.
+     *
+     * Functions are collected first, followed by fields, preserving
+     * their relative order within their respective registries.
+     *
+     * @return                  a newly allocated ArrayList containing
+     *                          all public function and field members.
+     *
+     * @note                    Both static and instance members are included,
+     *                          provided they have the public modifier.
+     *
+     * @note                    The returned collection contains references
+     *                          to the original Member instances without
+     *                          copying or cloning them.
+     *
+     * @note                    An empty collection is returned if no
+     *                          publicly accessible members are found.
+     *
+     * @warning                 The function and variable registries must
+     *                          be initialized before calling this method.
+     */
+    fun getAllVisibleMembers() -> pointer<ArrayList> = this.api.getAllVisibleMembers()
 }

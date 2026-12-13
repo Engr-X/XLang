@@ -23,7 +23,10 @@
 package xlang.compiler.parser.program
 
 import xlang.compiler.type.Type
+import xlang.lexer.Token
+import xlang.lexer.TokenPosition
 import xlang.util.ArrayList
+import xlang.util.string.StringBuilder
 
 
 /**
@@ -141,6 +144,9 @@ struct ImportedSymbol
      */
     private var aliasName: pointer<char>
 
+    // Stores symbol-name and punctuation tokens outside the parameter types.
+    private var extraTokens: pointer<ArrayList>
+
 
     /**
      * Creates an imported-symbol descriptor with the specified kind, name,
@@ -186,7 +192,26 @@ struct ImportedSymbol
                 parameterTypes
 
         this.aliasName = aliasName
+        this.extraTokens = new ArrayList(sizeof(Token))
     }
+
+
+    /**
+     * Checks whether this member represents a function.
+     *
+     * @return                  true if the member kind is FUNCTION_KIND;
+     *                          false otherwise.
+     */
+    fun isFunction() -> bool = this.kind == FUNCTION_KIND
+
+
+    /**
+     * Checks whether this member represents a variable.
+     *
+     * @return                  true if the member kind is VARIABLE_KIND;
+     *                          false otherwise.
+     */
+    fun isVariable() -> bool = this.kind == VARIABLE_KIND
 
 
     /**
@@ -238,6 +263,85 @@ struct ImportedSymbol
      *                          {@code null} if no alias is specified
      */
     fun getAliasName() -> pointer<char> = this.aliasName
+
+
+    /**
+     * Returns the symbol name, function parameter types, and optional alias.
+     *
+     * @return                  a new builder containing the symbol's textual representation
+     */
+    fun toString(containAs: bool) -> pointer<StringBuilder>
+    {
+        val result: pointer<StringBuilder> = new StringBuilder()
+
+        if this.name != null:
+            result.append(this.name)
+
+        if this.kind == FUNCTION_KIND:
+        {
+            result.append('(')
+
+            for (var i: int = 0; i < this.parameterTypes.length; i++):
+            {
+                if i > 0:
+                    result.append(", ")
+
+                val type: pointer<Type> = this.parameterTypes.get(i) as pointer<Type>
+
+                if type != null:
+                    result.append(type.toString())
+            }
+
+            result.append(')')
+        }
+
+        if containAs && this.aliasName != null:
+        {
+            result.append(" as ")
+            result.append(this.aliasName)
+        }
+
+        return result
+    }
+
+
+    /**
+     * Appends a syntax token belonging to this imported symbol.
+     *
+     * @return                  this imported symbol
+     */
+    fun addExtraToken(token: pointer<Token>) -> pointer<ImportedSymbol>
+    {
+        if token != null:
+            this.extraTokens.push(token)
+
+        return this
+    }
+
+
+    /**
+     * Collects this symbol's syntax tokens and parameter-type tokens in source order.
+     *
+     * The enclosing import declaration's tokens are not included.
+     *
+     * @return                  a new token list sorted by source position
+     */
+    fun getAllTokens() -> pointer<ArrayList>
+    {
+        val result: pointer<ArrayList> = this.extraTokens.clone()
+
+        for (var i: int = 0; i < this.parameterTypes.length; i++):
+        {
+            val type: pointer<Type> = this.parameterTypes.get(i) as pointer<Type>
+
+            if type != null:
+                result.pushAll(type.getAllTokens())
+        }
+
+        result.setComparator(TokenPosition.compareToken)
+        result.sort()
+        return result
+    }
 }
 
 
@@ -245,14 +349,14 @@ struct ImportedSymbol
  * Represents a selective import declaration.
  *
  * <p>A {@code SelectiveImports} associates a qualified namespace or declaration
- * name with an ordered collection of specific functions to import from that
+ * name with an ordered collection of specific members to import from that
  * target.
  *
- * <p>Each imported function is represented by an {@code ImportedSymbol}
- * object, allowing the selective import to retain the original function name,
+ * <p>Each imported member is represented by an {@code ImportedSymbol}
+ * object, allowing the selective import to retain the original member name,
  * parameter-type signature, and optional alias information.
  *
- * <p>The qualified name is stored by reference. The imported-function
+ * <p>The qualified name is stored by reference. The imported-member
  * collection is also stored directly when supplied, while a missing collection
  * is normalized to an empty {@code ArrayList}.
  */
@@ -272,18 +376,20 @@ struct SelectiveImports
      * <p>The supplied qualified name and imported-symbol collection are stored by
      * reference and are not copied or cloned.
      *
-     * <p>If {@code importedFunctions} is {@code null}, the created declaration
+     * <p>If {@code importedMembers} is {@code null}, the created declaration
      * contains a new empty imported-symbol collection.
      * 
      * @param qualifiedName     a pointer to the qualified import target, or
      *                          {@code null} if no target name is available
-     * @param importedFunctions a pointer to the explicitly imported symbols, or
+     * @param importedMembers   a pointer to the explicitly imported symbols, or
      *                          {@code null} to create an empty collection
      *
      * @return                   a pointer to the newly created selective import
      */
-    static fun fromCertain(qualifiedName: pointer<QualifiedName>, importedFunctions: pointer<ArrayList>) -> pointer<SelectiveImports> = 
-        new SelectiveImports(qualifiedName, CERTAIN_KIND, importedFunctions)
+    static fun fromCertain(
+        qualifiedName: pointer<QualifiedName>, importedMembers: pointer<ArrayList>
+    ) -> pointer<SelectiveImports> =
+        new SelectiveImports(qualifiedName, CERTAIN_KIND, importedMembers)
 
 
     /**
@@ -314,7 +420,7 @@ struct SelectiveImports
 
     /**
      * The qualified name identifying the namespace or declaration from which
-     * functions are selectively imported.
+     * members are selectively imported.
      *
      * <p>The object is stored by reference and is not copied or cloned by the
      * constructor.
@@ -323,12 +429,12 @@ struct SelectiveImports
 
 
     /**
-     * The ordered collection of functions selected for import.
+     * The ordered collection of functions and variables selected for import.
      *
-     * <p>The collection is normalized to an empty list when no imported-function
+     * <p>The collection is normalized to an empty list when no imported-member
      * collection is supplied to the constructor.
      */
-    private var importedFunctions: pointer<ArrayList>
+    private var importedMembers: pointer<ArrayList>
 
 
     /**
@@ -338,7 +444,7 @@ struct SelectiveImports
      * <p>The supplied qualified name is stored by reference and is not copied or
      * cloned.
      *
-     * <p>If {@code importedFunctions} is {@code null}, a new empty
+     * <p>If {@code importedMembers} is {@code null}, a new empty
      * {@code ArrayList} capable of storing {@code ImportedSymbol} entries is
      * allocated. Otherwise, the supplied list is stored directly and is not
      * copied or cloned.
@@ -347,22 +453,22 @@ struct SelectiveImports
      *                          {@code null} if no target name is available
      * @param type              the import kind, typically
      *                          {@link #CERTAIN_KIND} or {@link #ALL_KIND}
-     * @param importedFunctions
+     * @param importedMembers
      *                          a pointer to the imported-symbol collection, or
      *                          {@code null} to create an empty collection
      */
     private constructor(
         qualifiedName: pointer<QualifiedName>,
         type: int,
-        importedFunctions: pointer<ArrayList>
+        importedMembers: pointer<ArrayList>
     )
     {
         this.qualifiedName = qualifiedName
         this.type = type
-        this.importedFunctions = if importedFunctions == null:
+        this.importedMembers = if importedMembers == null:
                 new ArrayList(sizeof(ImportedSymbol))
             else:
-                importedFunctions
+                importedMembers
     }
 
     /**
@@ -390,20 +496,49 @@ struct SelectiveImports
 
 
     /**
-     * Returns the collection of functions selected for import.
+     * Returns only the function members selected for import, in their original order.
      *
-     * <p>The returned pointer refers directly to the internally stored
-     * {@code ArrayList}. The collection is not copied or cloned.
+     * A new list stores copies of the matching ImportedSymbol records. Changing
+     * this list does not change the internal member collection.
      *
-     * <p>Because the constructor normalizes a {@code null} collection to an
-     * empty list, this method normally returns a valid {@code ArrayList}.
-     *
-     * <p>Modifications performed through the returned collection affect the same
-     * imported-function list referenced internally by this
-     * {@code SelectiveImports} instance.
-     *
-     * @return                  a pointer to the internally stored
-     *                          imported-function collection
+     * @return                  a new function-member list, or an empty list when none match
      */
-    fun getImportedFunctions() -> pointer<ArrayList> = this.importedFunctions
+    fun getImportedFunctions() -> pointer<ArrayList>
+    {
+        val result: pointer<ArrayList> = new ArrayList(sizeof(ImportedSymbol))
+
+        for (var i: int = 0; i < this.importedMembers.length; i++):
+        {
+            val member: pointer<ImportedSymbol> = this.importedMembers.get(i) as pointer<ImportedSymbol>
+
+            if member != null && member.isFunction():
+                result.push(member)
+        }
+
+        return result
+    }
+
+
+    /**
+     * Returns only the variable members selected for import, in their original order.
+     *
+     * A new list stores copies of the matching ImportedSymbol records. Changing
+     * this list does not change the internal member collection.
+     *
+     * @return                  a new variable-member list, or an empty list when none match
+     */
+    fun getImportedVariable() -> pointer<ArrayList>
+    {
+        val result: pointer<ArrayList> = new ArrayList(sizeof(ImportedSymbol))
+
+        for (var i: int = 0; i < this.importedMembers.length; i++):
+        {
+            val member: pointer<ImportedSymbol> = this.importedMembers.get(i) as pointer<ImportedSymbol>
+
+            if member != null && member.isVariable():
+                result.push(member)
+        }
+
+        return result
+    }
 }

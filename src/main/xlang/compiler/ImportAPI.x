@@ -541,6 +541,70 @@ struct ImportAPI
 
         return function
     }
+
+    
+    /**
+     * Retrieves all publicly accessible members of this program.
+     *
+     * Searches the function and variable registries for members
+     * representing functions and fields, respectively.
+     *
+     * Only members whose underlying function or field has the
+     * public modifier are included in the resulting collection.
+     *
+     * Functions are collected first, followed by fields, preserving
+     * their relative order within their respective registries.
+     *
+     * @return                  a newly allocated ArrayList containing
+     *                          all public function and field members.
+     *
+     * @note                    Both static and instance members are included,
+     *                          provided they have the public modifier.
+     *
+     * @note                    The returned collection contains references
+     *                          to the original Member instances without
+     *                          copying or cloning them.
+     *
+     * @note                    An empty collection is returned if no
+     *                          publicly accessible members are found.
+     *
+     * @warning                 The function and variable registries must
+     *                          be initialized before calling this method.
+     */
+    fun getAllVisibleMembers() -> pointer<ArrayList>
+    {
+        val result: pointer<ArrayList> = new ArrayList(sizeof(Member))
+        val functions: pointer<ArrayList> = this.functionRegistry.getMembers()
+        val fields: pointer<ArrayList> = this.variableRegistry.getMembers()
+
+        for (var i: int = 0; i < functions.length; i++):
+        {
+            val member: pointer<Member> = functions.get(i) as pointer<Member>
+
+            if member == null || !member.isFunction():
+                continue
+
+            val function: pointer<Function> = member.getHost() as pointer<Function>
+
+            if function != null && Modifier.isPublic(function.getModifiers()):
+                result.push(member)
+        }
+
+        for (var i: int = 0; i < fields.length; i++):
+        {
+            val member: pointer<Member> = fields.get(i) as pointer<Member>
+
+            if member == null || !member.isField():
+                continue
+
+            val field: pointer<Field> = member.getHost() as pointer<Field>
+
+            if field != null && Modifier.isPublic(field.getModifiers()):
+                result.push(member)
+        }
+
+        return result
+    }
 }
 
 

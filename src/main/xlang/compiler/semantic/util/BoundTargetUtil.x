@@ -180,3 +180,28 @@ fun findFunction(
 
     return null
 }
+
+
+fun getAllVisibleMembers(
+    node: pointer<PackageNode>
+) -> pointer<ArrayList>
+{
+    if node == null:
+        return null
+
+    if node.isProgram() || node.isSubProgram():
+    {
+        val program: pointer<NormalizedProgram> = node.getProgram()
+        return if program == null: null else:
+            program.getAllVisibleMembers()
+    }
+
+    if node.isImportedProgram() || node.isSubImportedProgram():
+    {
+        val importAPI: pointer<ImportAPI> = node.getImportAPI()
+        return if importAPI == null: null else:
+            importAPI.getAllVisibleMembers()
+    }
+
+    return null
+}

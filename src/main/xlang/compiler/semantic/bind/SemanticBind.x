@@ -45,4 +45,10 @@ fun bind(programs: pointer<ArrayList>, diagnostics: pointer<Diagnostics>)
 
     if diagnostics.hasError():
         return
+
+    // step 3: check and expand selective imports
+    SelectiveImportBind.selectiveImportsBind(programs, tree, diagnostics)
+
+    if diagnostics.hasError():
+        return
 }

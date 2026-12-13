@@ -278,8 +278,7 @@ private fun expandNamespaceImport(
     while i > 0:
     {
         i--
-        val declaration: pointer<ImportDeclaration> =
-            imports.get(i) as pointer<ImportDeclaration>
+        val declaration: pointer<ImportDeclaration> = imports.get(i) as pointer<ImportDeclaration>
 
         if declaration == null || declaration.isSelectiveImport():
             continue
@@ -352,7 +351,7 @@ fun namespaceImportBlind(
     diagnostics: pointer<Diagnostics>
 ) -> pointer<PackageTree>
 {
-    if programs == null || diagnostics == null || diagnostics.hasError():
+    if programs == null || diagnostics == null:
         return null
 
     // step 1: construct package tree

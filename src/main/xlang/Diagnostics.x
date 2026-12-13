@@ -245,6 +245,10 @@ struct Diagnostics
     fun hasError() -> bool = this.errors != null && this.errors.length > 0
 
 
+    // Returns the number of recorded errors.
+    fun getErrorCount() -> int = if this.errors == null: 0 else: this.errors.length
+
+
     /**
      * Checks whether this collection contains any warnings.
      *
