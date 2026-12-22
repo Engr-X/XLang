@@ -605,6 +605,20 @@ struct ImportAPI
 
         return result
     }
+
+
+    /**
+     * Creates a resolved type from the stored package and class paths.
+     *
+     * Both path lists are cloned so changes to the returned type's paths
+     * do not affect this API. Mangled generic names are preserved as stored.
+     *
+     * @return                  a new Type wrapping a resolved NormalType.
+     *                          Its memory size is unknown ({@code -1})
+     *                          because this API stores no layout information.
+     */
+    fun toType() -> pointer<Type> = Type.fromNormal(NormalType.resolved(
+        this.packagePath.clone(), this.classPath.clone(), -1))
 }
 
 

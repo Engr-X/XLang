@@ -36,6 +36,10 @@ fun genTest() -> pointer<TestGroup>
         new TestCase("nestedName", nestedNameTest),
         null))
     result.addTestUnion(new TestUnion(
+        TestCase.TYPE, new TestCase("toType", toTypeTest), null))
+    result.addTestUnion(new TestUnion(
+        TestCase.TYPE, new TestCase("toTypeNested", toTypeNestedTest), null))
+    result.addTestUnion(new TestUnion(
         TestCase.TYPE, new TestCase("findFunctionExact", findFunctionExactTest), null))
     result.addTestUnion(new TestUnion(
         TestCase.TYPE, new TestCase("findFunctionReceiver", findFunctionReceiverTest), null))
@@ -253,6 +257,52 @@ private fun nestedNameTest() -> int
     if complete.length != 3 || !String.streq(nameAt(complete, 0), "xlang") ||
         !String.streq(nameAt(complete, 1), "collections") ||
         !String.streq(nameAt(complete, 2), "Map$Entry"):
+        return 2
+
+    return 0
+}
+
+
+private fun toTypeTest() -> int
+{
+    val program: pointer<NormalizedProgram> = makeProgram(null, "Vector")
+    val type: pointer<Type> = program.toType()
+
+    if type == null || type.getKind() != Type.NORMAL_KIND || type.getHost() == null:
+        return 1
+
+    val normal: pointer<NormalType> = type.getHost() as pointer<NormalType>
+    if !normal.isResolved() || type.getMemSize() != -1:
+        return 2
+
+    val packagePath: pointer<ArrayList> = normal.getPackagePath()
+    val classPath: pointer<ArrayList> = normal.getClassPath()
+    if packagePath.length != 0 || classPath.length != 1 ||
+        !String.streq(nameAt(classPath, 0), "Vector"):
+        return 3
+
+    return 0
+}
+
+
+private fun toTypeNestedTest() -> int
+{
+    val packageName: pointer<ArrayList> = String.split("xlang.collections", ".")
+    val map: pointer<NormalizedProgram> = makeProgram(packageName, "Map")
+    val entry: pointer<NormalizedProgram> = makeProgram(packageName, "Entry", map)
+    map.addChild(entry)
+
+    val expected: pointer<Type> = Type.fromNormal(
+        NormalType.resolved("xlang.collections", "Map$Entry", -1))
+    val type: pointer<Type> = entry.toType()
+    if type == null || !type.equals(expected):
+        return 1
+
+    // Editing the returned paths must not change the program's identity.
+    val normal: pointer<NormalType> = type.getHost() as pointer<NormalType>
+    normal.getPackagePath().clear()
+    normal.getClassPath().clear()
+    if !entry.toType().equals(expected):
         return 2
 
     return 0

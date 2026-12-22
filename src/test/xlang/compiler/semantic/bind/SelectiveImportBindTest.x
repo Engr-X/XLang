@@ -85,7 +85,7 @@ private fun runBinding(programs: pointer<ArrayList>, diagnostics: pointer<Diagno
 {
     val tree: pointer<PackageTree> = new PackageTree()
     tree.registerPrograms(programs)
-    SelectiveImportBind.selectiveImportsBind(programs, tree, diagnostics)
+    SelectiveImportBind.bind(programs, tree, diagnostics)
 }
 
 
@@ -97,11 +97,11 @@ private fun nullArgumentsTest() -> int
     programs.push(makeProgram(new Struct("Host", null), imports))
     val tree: pointer<PackageTree> = new PackageTree()
     val diagnostics: pointer<Diagnostics> = new Diagnostics()
-    SelectiveImportBind.selectiveImportsBind(null, tree, diagnostics)
-    SelectiveImportBind.selectiveImportsBind(programs, null, diagnostics)
-    SelectiveImportBind.selectiveImportsBind(programs, tree, null)
+    SelectiveImportBind.bind(null, tree, diagnostics)
+    SelectiveImportBind.bind(programs, null, diagnostics)
+    SelectiveImportBind.bind(programs, tree, null)
     val empty: pointer<ArrayList> = new ArrayList(sizeof(NormalizedProgram))
-    SelectiveImportBind.selectiveImportsBind(empty, tree, diagnostics)
+    SelectiveImportBind.bind(empty, tree, diagnostics)
     return if !diagnostics.hasError() && imports.length == 1: 0 else: 1
 }
 

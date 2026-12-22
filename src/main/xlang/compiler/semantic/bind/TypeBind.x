@@ -739,7 +739,7 @@ private fun typeBind(
 }
 
 
-fun typeBind(
+fun bind(
     nProgram: pointer<NormalizedProgram>,
     tree: pointer<PackageTree>,
     diagnostics: pointer<Diagnostics>
@@ -753,7 +753,7 @@ fun typeBind(
 }
 
 
-fun typeBinds(
+fun bind(
     nPrograms: pointer<ArrayList>,
     tree: pointer<PackageTree>,
     diagnostics: pointer<Diagnostics>
@@ -765,6 +765,6 @@ fun typeBinds(
     for (var i: int = 0; i < nPrograms.length; i++):
     {
         val nProgram: pointer<NormalizedProgram> = nPrograms.get(i) as pointer<NormalizedProgram>
-        typeBind(nProgram, tree, diagnostics)
+        bind(nProgram, tree, diagnostics)
     }
 }

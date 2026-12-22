@@ -1,4 +1,4 @@
-﻿# Semantic Check Design
+# Semantic Check Design
 
 Status: planned. Run after namespace imports, type binding, and selective imports.
 
@@ -8,14 +8,16 @@ Status: planned. Run after namespace imports, type binding, and selective import
 | --- | --- | --- |
 | 1. DeclarationCheck | Field, function, and constructor registries; no bodies or initializers | Validated field and overload tables |
 | 2. BodyCheck | Field initializers, function bodies, constructor bodies, and clinit bodies when represented | Expression types, resolved member references, control flow |
-| 3. DependencyCheck | Bound initialization and call dependencies | Cycle diagnostics and initialization constraints |
+| 3. DependencyCheck | Bound initialization and call dependencies | Initialization and constructor cycle diagnostics |
+| 4. StructLayout | Struct fields, resolved size expressions, and layout prerequisites | Constant field sizes, offsets, alignment, and struct memSize |
 
-Visit each normalized program, including nested programs, exactly once per pass.
+Visit each normalized program, including nested programs, once when collecting each
+pass's inputs. Dependency analysis may then iterate its graphs without rewalking the AST.
 
 ## 1. DeclarationCheck
 
-Check fields, functions, and constructors in one pass over each program. Keep three
-separate duplicate tables: field names, function signatures, and constructor signatures.
+Check fields, functions, and constructors in one pass over each program. Keep a
+field name set and one signature set shared by functions and constructors.
 Share parameter validation between functions and constructors. Do not enter initializers
 or bodies until declaration tables for all programs are available.
 
@@ -24,12 +26,12 @@ or bodies until declaration tables for all programs are available.
 - Reject duplicate field names within a type, regardless of field type.
 - Report all declaration locations for each duplicate name.
 - Validate field modifiers and storage types.
-- Reject `blob[expression]` as a field type under the current storage rules.
+- Allow blob field declarations provisionally; defer constant-size validation until the final StructLayout pass.
 
 ### Functions and constructors
 
-- Function key: name + ordered parameter types.
-- Constructor key: ordered parameter types.
+- Use the name and ordered parameter types as the signature key.
+- Constructors use `__init__`. Prepend the declaring type for constructors and instance functions.
 - Return types and parameter names do not distinguish overloads.
 - Use `Type.equals`; do not compare `memSize` or require layout to be known.
 - Reject duplicate signatures and report every conflicting declaration.
@@ -47,6 +49,8 @@ and static or instance context.
 
 - Register parameters and process local declarations in source order.
 - Maintain block scopes; check duplicate local names and valid uses.
+- Verify that variable references resolve to declarations allowed at their use sites.
+  Report undefined variables here, including references inside blob size expressions.
 - Infer and record expression types bottom-up, using expected types where needed.
 - Resolve fields, overloads, and constructors; validate visibility and receivers.
 - Check operands, arguments, assignments, writable targets, casts, indexes, and conditions.
@@ -58,12 +62,18 @@ and static or instance context.
 - Detect unreachable statements from the same flow results.
 - Visit all components of unexpanded for loops and multi-variable declarations if present.
 - Retain resolved field and call targets for dependency analysis.
+- Check size-expression types, but defer their constant values and `sizeof` layout results.
 
 ## 3. DependencyCheck
 
-Check static field initialization and constructor dependencies after call targets
-are known. An edge `A -> B` means initializing A requires B; it is not merely a
-reference to B's type.
+Run a separate traversal after BodyCheck has resolved variable references and call
+targets. This pass checks initialization and constructor cycles only; it does not
+evaluate blob sizes, assign field offsets, or calculate struct memSize.
+
+### Initialization and constructor dependencies
+
+An initialization edge `A -> B` means initializing A requires B; it is not merely
+a reference to B's type.
 
 - Collect static field reads from initializers, including cross-type references.
 - Include `clinit` (the class static initializer) and any static initialization blocks.
@@ -103,8 +113,55 @@ below represent actual prerequisites, not merely calls or membership in a class.
 | clinit assigns its own fields and reads fields already initialized | Accept; no artificial ownership cycle |
 | Ordinary recursion with no initialization prerequisite cycle | Do not report an initialization cycle |
 
+
 Keep cycle detection after BodyCheck: declaration signatures alone cannot reveal
 field reads or the targets of overloaded calls in initialization code.
+
+## 4. StructLayout (final pass)
+
+Start a new traversal after BodyCheck and DependencyCheck succeed. All variable
+references and expression types must already be validated. Compute struct memSize
+here, not during declaration checking or initialization-cycle analysis.
+
+Process struct layouts in prerequisite order; cache completed layouts. Layout-cycle
+guards prevent infinite recursion during size calculation and are distinct from
+static-initialization and constructor-cycle checks in pass 3.
+
+Do not report an undefined variable again as a non-constant field size.
+
+- Collect compile-time value dependencies from blob field size expressions.
+- Collect layout dependencies from by-value fields and `sizeof(Type)` expressions.
+  Pointer fields require the target pointer size, not the pointed-to type's completed layout.
+- Distinguish initialization, constant-value, and layout dependencies. Ordinary runtime
+  initialization does not make a value usable as a compile-time constant.
+- Detect cycles in required constant/layout dependencies, including mixed cases such as
+  `struct layout -> blob size -> sizeof(the same struct)`.
+- Evaluate acyclic prerequisites in dependency order, caching constant values and layouts.
+- Accept blob sizes that evaluate to compile-time constants, such as `blob[16]` and
+  `blob[4 * 8]`, and references permitted by the language's constant-expression rules.
+- If a validly resolved expression depends on runtime values, report
+  `FIELD_SIZE_NOT_CONSTANT` through `fieldSizeNoneConstant`, highlighting only its expression.
+- Diagnose dependency cycles separately from non-constant expressions. Skip dependent
+  layout calculations after an error instead of emitting cascaded size errors.
+- Validate the resulting size's integer type, supported range, and arithmetic overflow.
+  Decide explicitly whether zero-size blobs are allowed.
+- Compute instance-field offsets, alignment, and total struct size only after prerequisites
+  are known. Static fields have separate storage and do not contribute to instance size.
+- Keep unresolved sizes as `-1` until computation succeeds; `Type.equals` still ignores size.
+
+Outputs: evaluated blob sizes, instance-field offsets, alignment, and total struct memSize.
+Resolve deferred sizeof results from completed layouts. Do not rerun initialization-cycle checking.
+
+### Planned layout tests
+
+| Case | Expected result |
+| --- | --- |
+| Blob field size is a literal or constant arithmetic expression | Evaluate and include it in layout |
+| Blob field size reads a defined runtime variable | Report FIELD_SIZE_NOT_CONSTANT on the size expression |
+| Blob field size references an undefined variable | Report during BodyCheck; skip dependent size evaluation |
+| Blob size requires sizeof its own incomplete struct | Report a layout dependency cycle |
+| Two structs contain each other by value | Report a layout dependency cycle |
+| A struct holds a pointer to itself | Allow; no recursive by-value layout requirement |
 
 ## Imports and future work
 
@@ -114,8 +171,7 @@ field reads or the targets of overloaded calls in initialization code.
 - PackageTree already checks duplicate type paths.
 - Add inheritance and override checks before BodyCheck when those features are implemented.
 - Add generic constraint/instantiation checks when template expansion is implemented.
-- Analyze storage layout separately: distinguish by-value dependencies from pointer references.
-- Keep unknown sizes as `-1`; type identity must not depend on completed layout.
+- Constant-expression eligibility and target alignment rules must be specified for layout evaluation.
 
 ## Diagnostics
 

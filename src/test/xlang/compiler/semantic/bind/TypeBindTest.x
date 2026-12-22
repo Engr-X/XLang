@@ -94,14 +94,15 @@ private fun nullArgumentsTest() -> int
     val program: pointer<NormalizedProgram> = registerProgram(makeProgram(body, "example"), tree)
     val diagnostics: pointer<Diagnostics> = new Diagnostics()
 
-    TypeBind.typeBind(null, tree, diagnostics)
-    TypeBind.typeBind(program, null, diagnostics)
-    TypeBind.typeBind(program, tree, null)
+    val missing: pointer<NormalizedProgram> = null
+    TypeBind.bind(missing, tree, diagnostics)
+    TypeBind.bind(program, null, diagnostics)
+    TypeBind.bind(program, tree, null)
 
     if diagnostics.hasError() || type.isResolved():
         return 1
 
-    TypeBind.typeBind(program, tree, diagnostics)
+    TypeBind.bind(program, tree, diagnostics)
     return if !diagnostics.hasError() && resolvedAs(type, "example.Host"): 0 else: 2
 }
 
@@ -122,7 +123,7 @@ private fun fieldAndInitializerTest() -> int
     val program: pointer<NormalizedProgram> = registerProgram(makeProgram(body, "example"), tree)
     val diagnostics: pointer<Diagnostics> = new Diagnostics()
 
-    TypeBind.typeBind(program, tree, diagnostics)
+    TypeBind.bind(program, tree, diagnostics)
 
     if diagnostics.hasError():
         return 1
@@ -156,7 +157,7 @@ private fun functionSignatureAndBodyTest() -> int
     val program: pointer<NormalizedProgram> = registerProgram(makeProgram(body, "example"), tree)
     val diagnostics: pointer<Diagnostics> = new Diagnostics()
 
-    TypeBind.typeBind(program, tree, diagnostics)
+    TypeBind.bind(program, tree, diagnostics)
 
     if diagnostics.hasError():
         return 1
@@ -182,7 +183,7 @@ private fun constructorSignatureAndBodyTest() -> int
     val program: pointer<NormalizedProgram> = registerProgram(makeProgram(body, "example"), tree)
     val diagnostics: pointer<Diagnostics> = new Diagnostics()
 
-    TypeBind.typeBind(program, tree, diagnostics)
+    TypeBind.bind(program, tree, diagnostics)
 
     if diagnostics.hasError():
         return 1
@@ -205,7 +206,7 @@ private fun continueAfterErrorTest() -> int
     val program: pointer<NormalizedProgram> = registerProgram(makeProgram(body, "example"), tree)
     val diagnostics: pointer<Diagnostics> = new Diagnostics()
 
-    TypeBind.typeBind(program, tree, diagnostics)
+    TypeBind.bind(program, tree, diagnostics)
 
     if !diagnostics.hasError() || missing.isResolved():
         return 1
@@ -234,7 +235,7 @@ private fun qualifiedTypeTest() -> int
     val diagnostics: pointer<Diagnostics> = new Diagnostics()
 
     val registered: pointer<NormalizedProgram> = programs.get(0) as pointer<NormalizedProgram>
-    TypeBind.typeBind(registered, tree, diagnostics)
+    TypeBind.bind(registered, tree, diagnostics)
     return if !diagnostics.hasError() && resolvedAs(type, "other.Target"): 0 else: 1
 }
 
@@ -258,8 +259,8 @@ private fun programCacheIsolationTest() -> int
 
     val registeredFirst: pointer<NormalizedProgram> = programs.get(0) as pointer<NormalizedProgram>
     val registeredSecond: pointer<NormalizedProgram> = programs.get(1) as pointer<NormalizedProgram>
-    TypeBind.typeBind(registeredFirst, tree, diagnostics)
-    TypeBind.typeBind(registeredSecond, tree, diagnostics)
+    TypeBind.bind(registeredFirst, tree, diagnostics)
+    TypeBind.bind(registeredSecond, tree, diagnostics)
 
     if diagnostics.hasError():
         return 1
@@ -285,7 +286,7 @@ private fun blobSizeExpressionTest() -> int
     val program: pointer<NormalizedProgram> = registerProgram(makeProgram(body, "example"), tree)
     val diagnostics: pointer<Diagnostics> = new Diagnostics()
 
-    TypeBind.typeBind(program, tree, diagnostics)
+    TypeBind.bind(program, tree, diagnostics)
 
     if diagnostics.hasError():
         return 1
@@ -310,7 +311,7 @@ private fun blobSizeErrorTest() -> int
     val program: pointer<NormalizedProgram> = registerProgram(makeProgram(body, "example"), tree)
     val diagnostics: pointer<Diagnostics> = new Diagnostics()
 
-    TypeBind.typeBind(program, tree, diagnostics)
+    TypeBind.bind(program, tree, diagnostics)
 
     if !diagnostics.hasError() || missing.isResolved():
         return 1

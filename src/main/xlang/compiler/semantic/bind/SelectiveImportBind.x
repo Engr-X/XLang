@@ -293,7 +293,7 @@ private fun selectiveImportsBind(
 }
 
 
-fun selectiveImportsBind(
+fun bind(
     programs: pointer<ArrayList>,
     packageTree: pointer<PackageTree>,
     diagnostics: pointer<Diagnostics>

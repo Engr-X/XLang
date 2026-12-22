@@ -1,15 +1,15 @@
 # Semantic Binding Design
 
 This document describes the current implementation, not the planned check passes.
-Entry point: `SemanticBind.bind(programs, diagnostics)` in [SemanticBind.x](SemanticBind.x).
+Entry point: `SemanticBind.bind(programs, diagnostics)` in [SemanticBind.x](../SemanticBind.x).
 
 ## Execution order
 
 | Stage | Entry | Main result |
 | --- | --- | --- |
-| 1. Namespace imports | `NamespaceImportBind.namespaceImportBlind` | Package tree, bound type imports, expanded namespace wildcards |
-| 2. Explicit types | `TypeBind.typeBinds` | Resolved type names throughout the visited AST |
-| 3. Selective imports | `SelectiveImportBind.selectiveImportsBind` | Checked function imports and expanded member wildcards |
+| 1. Namespace imports | `NamespaceImportBind.bind` | Package tree, bound type imports, expanded namespace wildcards |
+| 2. Explicit types | `TypeBind.bind` | Resolved type names throughout the visited AST |
+| 3. Selective imports | `SelectiveImportBind.bind` | Checked function imports and expanded member wildcards |
 
 The entry returns immediately for null inputs or existing errors. Each stage must
 finish without errors before the next stage starts. The same package tree is passed
@@ -50,7 +50,7 @@ Implementation: [TypeBind.x](TypeBind.x) and [TypeResolver.x](TypeResolver.x).
 
 ### AST traversal
 
-`typeBinds` visits each supplied program. `typeBind` creates a separate
+The batch `bind` visits each supplied program. The single-program overload creates a separate
 `TypeResolveCache` for that program, then visits its imports and supported struct body.
 
 - Fields: declared types and initializer expressions.

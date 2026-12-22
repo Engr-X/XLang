@@ -300,6 +300,10 @@ struct StructConstructor
     fun getExtraTokens() -> pointer<ArrayList> = this.extraTokens.clone()
 
 
+    /** Returns the constructor declaration tokens in source order, excluding the body. */
+    fun getHeaderTokens() -> pointer<ArrayList> = this.collectTokens(false)
+
+
     /**
      * Returns all tokens associated with this structure constructor.
      *
@@ -327,7 +331,10 @@ struct StructConstructor
      * @return                  a newly allocated list containing all tokens
      *                          associated with this constructor in source order
      */
-    fun getAllTokens() -> pointer<ArrayList>
+    fun getAllTokens() -> pointer<ArrayList> = this.collectTokens(true)
+
+
+    private fun collectTokens(includeBody: bool) -> pointer<ArrayList>
     {
         val result: pointer<ArrayList> = new ArrayList(sizeof(Token))
 
@@ -357,7 +364,7 @@ struct StructConstructor
         if this.params != null:
             result.pushAll(this.params.getAllTokens())
 
-        if this.bodyExpr != null:
+        if includeBody && this.bodyExpr != null:
             result.pushAll(this.bodyExpr.getAllTokens())
 
         result.pushAll(this.extraTokens)

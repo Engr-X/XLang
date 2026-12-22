@@ -346,7 +346,7 @@ private fun expandNamespaceImport(
 }
 
 
-fun namespaceImportBlind(
+fun bind(
     programs: pointer<ArrayList>,
     diagnostics: pointer<Diagnostics>
 ) -> pointer<PackageTree>

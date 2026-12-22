@@ -908,4 +908,16 @@ struct NormalizedProgram
      *                          be initialized before calling this method.
      */
     fun getAllVisibleMembers() -> pointer<ArrayList> = this.api.getAllVisibleMembers()
+
+
+    /**
+     * Creates a resolved type for the declaration represented by this program.
+     *
+     * {@link ImportAPI#toType()} copies the package and class paths,
+     * including the names of all enclosing types.
+     *
+     * @return                  a new Type wrapping a resolved NormalType
+     *                          whose memory size is unknown ({@code -1}).
+     */
+    fun toType() -> pointer<Type> = this.api.toType()
 }

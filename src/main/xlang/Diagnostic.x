@@ -264,7 +264,16 @@ struct Diagnostic
 
     // Diagnostic code for a field used where a static field is required.
     static val FIELD_IS_NOT_STATIC: int = 30
-    
+
+    // Diagnostic code for a variable declared more than once in the same class.
+    static val VARIABLE_ALREADY_DEFINED: int = 31
+
+    // Diagnostic code for a field whose size is not a compile-time constant.
+    static val FIELD_SIZE_NOT_CONSTANT: int = 32
+
+    // Diagnostic code for a method signature declared more than once in the same class.
+    static val METHOD_ALREADY_DEFINED: int = 33
+
 
     // Message for an invalid token.
     static val INVALID_CHARACTER_MSG: pointer<char> = "invalid token: "
@@ -358,6 +367,21 @@ struct Diagnostic
 
     // Message prefix for a non-static field; append the field name.
     static val FIELD_IS_NOT_STATIC_MSG: pointer<char> = "field is not static: "
+
+    // Append the variable name, VARIABLE_ALREADY_DEFINED_IN_CLASS_MSG, and the class name.
+    static val VARIABLE_ALREADY_DEFINED_MSG: pointer<char> = "variable "
+
+    // Message segment between the duplicate variable name and its owning class name.
+    static val VARIABLE_ALREADY_DEFINED_IN_CLASS_MSG: pointer<char> = " is already defined in class "
+
+    // Message prefix for a non-constant field size; append the field name.
+    static val FIELD_SIZE_NOT_CONSTANT_MSG: pointer<char> = "field size must be a compile-time constant: "
+
+    // Append the method signature, METHOD_ALREADY_DEFINED_IN_CLASS_MSG, and the class name.
+    static val METHOD_ALREADY_DEFINED_MSG: pointer<char> = "method "
+
+    // Message segment between the duplicate method signature and its owning class name.
+    static val METHOD_ALREADY_DEFINED_IN_CLASS_MSG: pointer<char> = " is already defined in class "
 
 
     /**

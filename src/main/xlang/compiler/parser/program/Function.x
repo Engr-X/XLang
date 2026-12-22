@@ -1021,6 +1021,70 @@ struct Function
 
 
     /**
+     * Retrieves all tokens associated with this function's declaration header.
+     *
+     * Collects tokens from the function's annotations, modifiers,
+     * parameter declarations, return type, and extra tokens.
+     *
+     * Null annotations and modifiers are skipped, while parameter
+     * and return type tokens are included only when available.
+     *
+     * The collected tokens are sorted by their source positions
+     * using TokenPosition.compareToken to preserve their original
+     * order in the source code.
+     *
+     * @return                  a newly allocated ArrayList containing
+     *                          all header tokens sorted by source position.
+     *
+     * @note                    Tokens are collected from their original
+     *                          components without being cloned.
+     *
+     * @note                    An empty collection is returned if no
+     *                          header tokens are available.
+     *
+     * @warning                 The extraTokens collection must be valid
+     *                          before calling this method.
+     */
+    fun getHeaderTokens() -> pointer<ArrayList>
+    {
+        val result: pointer<ArrayList> = new ArrayList(sizeof(Token))
+
+        if this.annotations != null:
+        {
+            for (var i = 0; i < this.annotations.length; i++):
+            {
+                val annotation: pointer<Annotation> = this.annotations.get(i) as pointer<Annotation>
+
+                if annotation != null:
+                    result.pushAll(annotation.getAllTokens())
+            }
+        }
+
+        if this.modifiers != null:
+        {
+            for (var i = 0; i < this.modifiers.length; i++):
+            {
+                val modifier: pointer<Modifier> = this.modifiers.get(i) as pointer<Modifier>
+
+                if modifier != null:
+                    result.pushAll(modifier.getAllTokens())
+            }
+        }
+
+        if this.params != null:
+            result.pushAll(this.params.getAllTokens())
+
+        if this.returnType != null:
+            result.pushAll(this.returnType.getAllTokens())
+
+        result.pushAll(this.extraTokens)
+        result.setComparator(TokenPosition.compareToken)
+        result.sort()
+        return result
+    }
+
+
+    /**
      * Returns all tokens associated with this function declaration.
      *
      * <p>Tokens belonging to all valid annotations are collected first. Null
@@ -1053,40 +1117,11 @@ struct Function
      */
     fun getAllTokens() -> pointer<ArrayList>
     {
-        val result: pointer<ArrayList> = new ArrayList(sizeof(Token))
-
-        if this.annotations != null:
-        {
-            for (var i = 0; i < this.annotations.length; i++):
-            {
-                val annotation: pointer<Annotation> = this.annotations.get(i) as pointer<Annotation>
-
-                if annotation != null:
-                    result.pushAll(annotation.getAllTokens())
-            }
-        }
-
-        if this.modifiers != null:
-        {
-            for (var i = 0; i < this.modifiers.length; i++):
-            {
-                val modifier: pointer<Modifier> = this.modifiers.get(i) as pointer<Modifier>
-
-                if modifier != null:
-                    result.pushAll(modifier.getAllTokens())
-            }
-        }
-
-        if this.params != null:
-            result.pushAll(this.params.getAllTokens())
-
-        if this.returnType != null:
-            result.pushAll(this.returnType.getAllTokens())
+        val result: pointer<ArrayList> = this.getHeaderTokens()
 
         if this.bodyExpr != null:
             result.pushAll(this.bodyExpr.getAllTokens())
 
-        result.pushAll(this.extraTokens)
         result.setComparator(TokenPosition.compareToken)
         result.sort()
         return result
