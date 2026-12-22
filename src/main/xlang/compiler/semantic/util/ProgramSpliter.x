@@ -39,6 +39,7 @@ import xlang.compiler.parser.program.StructConstructor
 import xlang.compiler.semantic.NormalizedProgram
 import xlang.compiler.setting.CompilerSettings
 import xlang.lexer.Token
+import xlang.parser.ASTFile
 import xlang.util.ArrayList
 
 
@@ -183,6 +184,7 @@ private fun splitTypeDecl(
         rebuiltStruct.addExtraToken(extraTokens.get(i) as pointer<Token>)
 
     val result: pointer<NormalizedProgram> = NormalizedProgram.fromStruct(
+        outer.getFilePath(),
         outer.getPreprocessSettings(),
         outer.getPackageDeclaration(),
         outer.getImports(),
@@ -193,6 +195,7 @@ private fun splitTypeDecl(
     {
         val nestedStruct: pointer<Struct> = nestedStructs.get(i) as pointer<Struct>
         val nestedProgram: pointer<NormalizedProgram> = NormalizedProgram.fromStruct(
+            outer.getFilePath(),
             outer.getPreprocessSettings(),
             outer.getPackageDeclaration(),
             outer.getImports(),
@@ -212,6 +215,7 @@ private fun splitTypeDecl(
 
 
 private fun splitProgram(
+    filePath: pointer<char>,
     program: pointer<Program>,
     diagnostics: pointer<Diagnostics>
 ) -> pointer<ArrayList>
@@ -222,7 +226,7 @@ private fun splitProgram(
     val preprocessSettings: pointer<ArrayList> = program.getPreprocessSettings()
 
     // 2. Resolve the generated outer-class name.
-    val config: pointer<CompilerSettings> = new CompilerSettings(null).setAll(preprocessSettings)
+    val config: pointer<CompilerSettings> = new CompilerSettings(filePath).setAll(preprocessSettings)
     val outerClassName: pointer<char> = config.getOuterClass()
 
     // 3. Classify the top-level program members by declaration kind.
@@ -247,7 +251,7 @@ private fun splitProgram(
                         diagnostics.push(Diagnostic.makeError(
                             Diagnostic.CANNOT_PARSE,
                             new SourceLocation(
-                                null,
+                                filePath,
                                 token.pos.offset,
                                 token.pos.line,
                                 token.pos.column,
@@ -278,6 +282,7 @@ private fun splitProgram(
         structItem.addModifier(Modifier.fromStatic())
 
         val normalizedProgram: pointer<NormalizedProgram> = NormalizedProgram.fromStruct(
+            filePath,
             preprocessSettings,
             program.getPackageDeclaration(),
             newImports.clone(),
@@ -314,6 +319,7 @@ private fun splitProgram(
 
     // 7. Convert the generated outer class into a normalized program.
     val normalizedOuterClass: pointer<NormalizedProgram> = NormalizedProgram.fromStruct(
+        filePath,
         preprocessSettings,
         program.getPackageDeclaration(),
         imports,
@@ -328,25 +334,26 @@ private fun splitProgram(
 
 
 fun splitPrograms(
-    program: pointer<ArrayList>,
+    astFiles: pointer<ArrayList>,
     diagnostics: pointer<Diagnostics>
 ) -> pointer<ArrayList>
 {
-    if program == null:
+    if astFiles == null:
         return null
 
     val result: pointer<ArrayList> = new ArrayList(sizeof(NormalizedProgram))
 
-
-    for (var i = 0; i < program.length; i++):
+    for (var i = 0; i < astFiles.length; i++):
     {
-        val item: pointer<Program> = program.get(i) as pointer<Program>
-
-        if item == null:
+        val astFile: pointer<ASTFile> = astFiles.get(i) as pointer<ASTFile>
+        if astFile == null:
             continue
 
-        val splitResult: pointer<ArrayList> = splitProgram(item, diagnostics)
+        val program: pointer<Program> = astFile.getProgram() as pointer<Program>
+        if program == null:
+            continue
 
+        val splitResult: pointer<ArrayList> = splitProgram(astFile.getFilePath(), program, diagnostics)
         if splitResult == null:
             return null
 

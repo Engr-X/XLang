@@ -57,7 +57,7 @@ private fun makeName(path: pointer<char>) -> pointer<QualifiedName> =
 private fun makeProgram(body: pointer<Struct>, imports: pointer<ArrayList>) -> pointer<NormalizedProgram>
 {
     val packagePath: pointer<ArrayList> = String.split("example", ".")
-    return NormalizedProgram.fromStruct(null, new PackageDeclaration(packagePath), imports, body, null)
+    return NormalizedProgram.fromStruct(null, null, new PackageDeclaration(packagePath), imports, body, null)
 }
 
 

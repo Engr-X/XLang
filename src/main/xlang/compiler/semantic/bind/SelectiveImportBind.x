@@ -42,7 +42,9 @@ import xlang.util.ArrayList
 import xlang.util.string.StringBuilder
 
 
-private fun moduleNotFoundError(sImport: pointer<SelectiveImports>) -> pointer<Diagnostic>
+private fun moduleNotFoundError(
+    sImport: pointer<SelectiveImports>
+) -> pointer<Diagnostic>
 {
     if sImport == null:
         return null

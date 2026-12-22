@@ -180,7 +180,7 @@ private fun makeProgram(
             null
         else:
             new PackageDeclaration(packageName)
-    return NormalizedProgram.fromStruct(null, packageDeclaration, null, body, parrent)
+    return NormalizedProgram.fromStruct(null, null, packageDeclaration, null, body, parrent)
 }
 
 

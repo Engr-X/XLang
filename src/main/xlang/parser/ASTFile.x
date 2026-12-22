@@ -44,7 +44,7 @@ struct ASTFile
      *
      * <p>The path is stored by reference and is not duplicated.
      */
-    private var path: pointer<char>
+    private var filePath: pointer<char>
 
 
     /**
@@ -62,12 +62,36 @@ struct ASTFile
      * <p>The source path and program node are stored by reference. Separate
      * diagnostic lists are created for errors and warnings.
      *
-     * @param path              a pointer to the source file path
+     * @param filePath          a pointer to the source file path
      * @param program           a pointer to the root program node of the abstract syntax tree
      */
-    constructor(path: pointer<char>, program: pointer<*>)
+    constructor(filePath: pointer<char>, program: pointer<*>)
     {
-        this.path = path
+        this.filePath = filePath
         this.program = program
     }
+
+
+    /**
+     * Retrieves the path of the source file from which this normalized program originates.
+     *
+     * @return                  the source file path, or null if no path is available.
+     *
+     * @note                    The path is returned directly without
+     *                          being copied or cloned.
+     */
+    fun getFilePath() -> pointer<char> =
+        this.filePath
+
+
+    /**
+     * Retrieves the root program node stored by this parser.
+     *
+     * @return                  a pointer to the stored program node,
+     *                          or null if no program is available.
+     *
+     * @note                    The program is returned directly without
+     *                          being copied or cloned.
+     */
+    fun getProgram() -> pointer<*> = this.program
 }

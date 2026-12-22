@@ -50,8 +50,8 @@ private fun multipleProgramsTest() -> int
         first.addMember(Member.fromField(new Field("size", Type.intType())))
         second.addMember(Member.fromFunction(new Function("get", null, null)))
     }
-    programs.push(NormalizedProgram.fromStruct(null, null, null, first, null))
-    programs.push(NormalizedProgram.fromStruct(null, null, null, second, null))
+    programs.push(NormalizedProgram.fromStruct(null, null, null, null, first, null))
+    programs.push(NormalizedProgram.fromStruct(null, null, null, null, second, null))
 
     val diagnostics: pointer<Diagnostics> = new Diagnostics()
     MemberCheck.check(programs, diagnostics)
@@ -61,7 +61,7 @@ private fun multipleProgramsTest() -> int
 
 private fun errorCount(body: pointer<Struct>) -> int
 {
-    val program: pointer<NormalizedProgram> = NormalizedProgram.fromStruct(null, null, null, body, null)
+    val program: pointer<NormalizedProgram> = NormalizedProgram.fromStruct(null, null, null, null, body, null)
     val diagnostics: pointer<Diagnostics> = new Diagnostics()
     MemberCheck.check(program, diagnostics)
     return diagnostics.getErrorCount()

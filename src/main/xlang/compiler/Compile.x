@@ -30,6 +30,7 @@ import xlang.Diagnostic
 import xlang.Diagnostics
 import xlang.SourceLocation
 import xlang.compiler.parser.Parser
+import xlang.compiler.semantic.Semantic
 import xlang.parser.ASTFile
 import xlang.util.ArrayList
 import xlang.util.File
@@ -239,14 +240,23 @@ fun compile(filePaths: pointer<ArrayList>, config: pointer<CompileConfig>)
     for (var i: int = 0; i < allFiles.length; i++):
     {
         val file: pointer<File> = allFiles.get(i) as pointer<File>
+        val astFile: pointer<ASTFile> = Parser.lexparse(file, diagnostics)
+
         put("compile: ")
         putln(file.getPath())
-
-        val astFile: pointer<ASTFile> = Parser.lexparse(file, diagnostics)
 
         if astFile != null:
             astFiles.push(astFile)
     }
+
+    if diagnostics.hasError():
+    {
+        diagnostics.print()
+        return
+    }
+
+    // step 3: do the semantic part
+    Semantic.analyze(allFiles, diagnostics)
 
     if diagnostics.hasError():
     {

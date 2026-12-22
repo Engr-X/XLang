@@ -66,6 +66,7 @@ private fun makeProgram(
 ) -> pointer<NormalizedProgram> =
     NormalizedProgram.fromStruct(
         null,
+        null,
         packageDeclaration,
         null,
         new Struct(name, null),
@@ -86,6 +87,7 @@ private fun makeLocatedProgram(
         new TokenPosition(offset, line, 1, 1),
         name))
     return NormalizedProgram.fromStruct(
+        null,
         null,
         packageDeclaration,
         null,

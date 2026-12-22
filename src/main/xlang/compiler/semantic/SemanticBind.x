@@ -31,26 +31,26 @@ import xlang.compiler.semantic.structure.PackageTree
 import xlang.util.ArrayList
 
 
-fun bind(programs: pointer<ArrayList>, diagnostics: pointer<Diagnostics>)
+fun bind(nPrograms: pointer<ArrayList>, diagnostics: pointer<Diagnostics>)
 {
-    if programs == null || diagnostics == null || diagnostics.hasError():
+    if nPrograms == null || diagnostics == null || diagnostics.hasError():
         return
 
     // step 1: bind namespace imports and construct the package tree
     val tree: pointer<PackageTree> =
-        NamespaceImportBind.bind(programs, diagnostics)
+        NamespaceImportBind.bind(nPrograms, diagnostics)
 
     if tree == null || diagnostics.hasError():
         return
 
     // step 2: bind program types
-    TypeBind.bind(programs, tree, diagnostics)
+    TypeBind.bind(nPrograms, tree, diagnostics)
 
     if diagnostics.hasError():
         return
 
     // step 3: check and expand selective imports
-    SelectiveImportBind.bind(programs, tree, diagnostics)
+    SelectiveImportBind.bind(nPrograms, tree, diagnostics)
 
     if diagnostics.hasError():
         return

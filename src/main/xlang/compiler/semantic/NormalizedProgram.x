@@ -222,6 +222,7 @@ struct NormalizedProgram
     /**
      * Creates a normalized program whose body is a structure declaration.
      *
+     * @param filePath          the path of the source file from which this normalized program originates
      * @param preprocessSettings
      *                          a pointer to the preprocessing-setting collection,
      *                           or {@code null} to create an empty collection
@@ -236,6 +237,7 @@ struct NormalizedProgram
      * @return                  a pointer to the newly created normalized program
      */
     static fun fromStruct(
+        filePath: pointer<char>,
         preprocessSettings: pointer<ArrayList>,
         packageDeclaration: pointer<PackageDeclaration>,
         imports: pointer<ArrayList>,
@@ -247,6 +249,7 @@ struct NormalizedProgram
         val variableRegistry: pointer<MemberRegistry> = NormalizedProgram.variableRegistryFrom(body)
         val constructorRegistry: pointer<MemberRegistry> = NormalizedProgram.constructorRegistryFrom(body)
         val result: pointer<NormalizedProgram> = new NormalizedProgram(
+            filePath,
             preprocessSettings,
             packageDeclaration,
             imports,
@@ -259,6 +262,15 @@ struct NormalizedProgram
 
         return result
     }
+
+
+    /**
+     * Stores the path of the source file from which this NormalizedProgram originates.
+     *
+     * The path identifies the source file associated with this
+     * normalized program.
+     */
+    private var filePath: pointer<char>
 
 
     /**
@@ -340,6 +352,7 @@ struct NormalizedProgram
      * normalized member registries. The lists themselves are stored inside
      * those registries.
      *
+     * @param filePath          the path of the source file from which this normalized program originates
      * @param preprocessSettings
      *                          a pointer to the preprocessing-setting
      *                          collection, or {@code null} to create an empty
@@ -359,6 +372,7 @@ struct NormalizedProgram
      * @param parrent           the enclosing normalized program, or null for a top-level program
      */
     private constructor(
+        filePath: pointer<char>,
         preprocessSettings: pointer<ArrayList>,
         packageDeclaration: pointer<PackageDeclaration>,
         imports: pointer<ArrayList>,
@@ -385,6 +399,7 @@ struct NormalizedProgram
             else:
                 imports
 
+        this.filePath = filePath
         this.host = host
         this.children = null
         this.parrent = parrent
@@ -920,4 +935,16 @@ struct NormalizedProgram
      *                          whose memory size is unknown ({@code -1}).
      */
     fun toType() -> pointer<Type> = this.api.toType()
+
+
+    /**
+     * Retrieves the path of the source file from which this normalized program originates.
+     *
+     * @return                  the source file path, or null if no path is available.
+     *
+     * @note                    The path is returned directly without
+     *                          being copied or cloned.
+     */
+    fun getFilePath() -> pointer<char> =
+        this.filePath
 }

@@ -251,7 +251,7 @@ private fun checkNamespaceImport(
             declaration.getHost() as pointer<NamespaceImport>
 
         checkNamespaceImport(
-            null,
+            program.getFilePath(),
             declaration,
             namespaceImport,
             packageTree,
