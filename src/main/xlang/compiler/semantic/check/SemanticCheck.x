@@ -21,10 +21,10 @@
  */
 
 #file.outerClass("SemanticCheck")
-package xlang.compiler.semantic
+package xlang.compiler.semantic.check
 
 import xlang.Diagnostics
-import xlang.compiler.semantic.check.MemberCheck
+import xlang.compiler.semantic.check.member.MemberCheck
 import xlang.util.ArrayList
 
 

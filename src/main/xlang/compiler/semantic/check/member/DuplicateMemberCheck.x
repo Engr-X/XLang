@@ -20,8 +20,8 @@
  *
  */
 
-#file.outerClass("MemberCheck")
-package xlang.compiler.semantic.check
+#file.outerClass("DuplicateMemberCheck")
+package xlang.compiler.semantic.check.member
 
 import xlang.Diagnostic
 import xlang.Diagnostics

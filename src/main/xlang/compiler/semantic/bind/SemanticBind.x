@@ -21,12 +21,9 @@
  */
 
 #file.outerClass("SemanticBind")
-package xlang.compiler.semantic
+package xlang.compiler.semantic.bind
 
 import xlang.Diagnostics
-import xlang.compiler.semantic.bind.NamespaceImportBind
-import xlang.compiler.semantic.bind.TypeBind
-import xlang.compiler.semantic.bind.SelectiveImportBind
 import xlang.compiler.semantic.structure.PackageTree
 import xlang.util.ArrayList
 

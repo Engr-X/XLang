@@ -24,6 +24,8 @@
 package xlang.compiler.semantic
 
 import xlang.Diagnostics
+import xlang.compiler.semantic.bind.SemanticBind
+import xlang.compiler.semantic.check.SemanticCheck
 import xlang.compiler.semantic.util.ProgramSpliter
 import xlang.util.ArrayList
 

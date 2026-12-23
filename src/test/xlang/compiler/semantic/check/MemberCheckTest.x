@@ -11,6 +11,8 @@ import xlang.compiler.parser.program.Modifier
 import xlang.compiler.parser.program.Struct
 import xlang.compiler.parser.program.StructConstructor
 import xlang.compiler.semantic.NormalizedProgram
+import xlang.compiler.semantic.check.member.DuplicateMemberCheck
+import xlang.compiler.semantic.check.member.MemberCheck
 import xlang.compiler.type.Type
 import xlang.test.TestCase
 import xlang.test.TestGroup
@@ -63,7 +65,7 @@ private fun errorCount(body: pointer<Struct>) -> int
 {
     val program: pointer<NormalizedProgram> = NormalizedProgram.fromStruct(null, null, null, null, body, null)
     val diagnostics: pointer<Diagnostics> = new Diagnostics()
-    MemberCheck.check(program, diagnostics)
+    DuplicateMemberCheck.check(program, diagnostics)
     return diagnostics.getErrorCount()
 }
 
