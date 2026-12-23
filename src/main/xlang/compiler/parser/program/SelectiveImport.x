@@ -30,21 +30,37 @@ import xlang.util.string.StringBuilder
 
 
 /**
- * Represents a function imported through a selective import declaration.
+ * Represents a symbol imported through a selective import declaration.
  *
- * <p>An {@code ImportedSymbol} stores the original function name, the ordered
- * collection of parameter types used to identify the imported function
- * signature, and an optional alias name.
+ * <p>Planned matching rules for selective imports
+ * <pre>
+ * | Syntax       | Name | Kind     | Type or signature |
+ * |--------------|------|----------|-------------------|
+ * | *            | Any  | Any      | Any               |
+ * | pi           | pi   | Any      | Any               |
+ * | pi: *        | pi   | Variable | Any type          |
+ * | pi(*)        | pi   | Function | Any signature     |
+ * | pi()         | pi   | Function | No parameters     |
+ * | pi(int, int) | pi   | Function | Exactly two ints  |
+ * </pre>
+ *
+ * <p>A bare name matches all importable variables and function overloads
+ * with that name. The standalone wildcard belongs to {@code SelectiveImports}.
+ *
+ * TODO: Extend the parser and update semantic analysis for these import forms.
+ * In {@code TypeBind}, resolve only explicitly specified types.
+ * In {@code SelectiveImportBind}, match bare names against both member kinds
+ * and expand {@code pi: *} and {@code pi(*)} by kind. Keep {@code pi(*)}
+ * distinct from the zero-parameter signature {@code pi()}.
  *
  * <p>The parameter-type collection is normalized to an empty
  * {@code ArrayList} when no collection is supplied.
  *
- * <p>The function name and alias name are stored by reference and are not copied
+ * <p>The symbol name and alias name are stored by reference and are not copied
  * or duplicated by this structure.
  */
 struct ImportedSymbol
 {
-    
     // Identifies an imported variable.
     private static val VARIABLE_KIND: int = 1
 
@@ -109,8 +125,8 @@ struct ImportedSymbol
     * The discriminator identifying the kind of imported symbol represented by
     * this object.
     *
-    * <p>The value is expected to be either {@code VARIABLE_KIND} or
-    * {@code FUNCTION_KIND}.
+    * <p>The value is {@code VARIABLE_KIND}, {@code FUNCTION_KIND}, or
+    * {@code UNKNOWN_KIND}.
     *
     * <p>The field is initialized exclusively by the private constructor and is
     * therefore determined by the factory method used to create the object.
@@ -153,8 +169,8 @@ struct ImportedSymbol
      * parameter types, and optional alias.
      *
      * <p>This constructor is private so callers must create imported symbols through
-     * {@code fromFunction()} or {@code fromVariable()}. This keeps the stored kind
-     * consistent with the semantic form of the imported symbol.
+     * {@code fromFunction()}, {@code fromVariable()}, or {@code fromUnknown()}.
+     * Each factory sets the kind for its import form.
      *
      * <p>The supplied name and alias name are stored directly and are not copied or
      * duplicated.
@@ -417,7 +433,6 @@ struct SelectiveImports
      */
     private var type: int
 
-
     /**
      * The qualified name identifying the namespace or declaration from which
      * members are selectively imported.
@@ -427,7 +442,6 @@ struct SelectiveImports
      */
     private var qualifiedName: pointer<QualifiedName>
 
-
     /**
      * The ordered collection of functions and variables selected for import.
      *
@@ -435,6 +449,15 @@ struct SelectiveImports
      * collection is supplied to the constructor.
      */
     private var importedMembers: pointer<ArrayList>
+
+    /**
+     * Indicates whether this import declaration has been resolved.
+     *
+     * Copies of the same ImportDeclaration share this resolution
+     * state through their common host, ensuring that resolution
+     * updates are visible to all associated copies.
+     */
+    private var resolved: bool
 
 
     /**
@@ -469,7 +492,33 @@ struct SelectiveImports
                 new ArrayList(sizeof(ImportedSymbol))
             else:
                 importedMembers
+        this.resolved = false
     }
+
+
+    /**
+     * Checks whether this imported symbol has been resolved.
+     *
+     * @return                  true if the symbol is marked as resolved;
+     *                          false otherwise.
+     */
+    fun isResolved() -> bool = this.resolved
+
+
+    /**
+    * Marks this imported symbol as resolved.
+    *
+    * Sets the resolution state to true, indicating that the
+    * symbol has been successfully resolved.
+    *
+    * @note                    This method only updates the resolution state
+    *                          and does not perform symbol resolution itself.
+    */
+    fun markResolved()
+    {
+        this.resolved = true
+    }
+
 
     /**
      * Returns whether this declaration imports every symbol from its target.

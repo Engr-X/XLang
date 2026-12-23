@@ -228,6 +228,55 @@ struct ImportDeclaration
 
 
     /**
+     * Checks whether the shared import host has been marked as resolved.
+     *
+     * @return                  true if the host is marked as resolved, or
+     *                          false if it is unresolved, absent, or of an
+     *                          unsupported kind.
+     */
+    fun isResolved() -> bool =
+        if this.host == null:
+            false
+        elif this.isNamespaceImport():
+        {
+            val namespaceImport: pointer<NamespaceImport> = this.host as pointer<NamespaceImport>
+            namespaceImport.isResolved()
+        }
+        elif this.isSelectiveImport():
+        {
+            val selectiveImports: pointer<SelectiveImports> = this.host as pointer<SelectiveImports>
+            selectiveImports.isResolved()
+        }
+        else:
+            false
+
+
+    /**
+     * Marks the namespace or selective import as resolved for all declarations
+     * that share its host. An absent host or unsupported kind has no effect.
+     *
+     * @note                    This method only updates the shared flag.
+     *                          It does not resolve the import or bind a target.
+     */
+    fun markResolved()
+    {
+        if this.host == null:
+            return
+
+        if this.isNamespaceImport():
+        {
+            val namespaceImport: pointer<NamespaceImport> = this.host as pointer<NamespaceImport>
+            namespaceImport.markResolved()
+        }
+        elif this.isSelectiveImport():
+        {
+            val selectiveImports: pointer<SelectiveImports> = this.host as pointer<SelectiveImports>
+            selectiveImports.markResolved()
+        }
+    }
+
+
+    /**
      * Returns all tokens associated with this import declaration.
      *
      * <p>If {@code host} is {@code null}, a new empty token list is returned

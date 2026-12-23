@@ -86,7 +86,6 @@ struct NamespaceImport
      */
     private var type: int
 
-
     /**
      * The qualified name identifying the namespace being imported.
      *
@@ -102,6 +101,15 @@ struct NamespaceImport
      * tokens that are not directly owned by the qualified name.
      */
     private var extraTokens: pointer<ArrayList>
+
+    /**
+     * Indicates whether this import declaration has been resolved.
+     *
+     * Copies of the same ImportDeclaration share this resolution
+     * state through their common host, ensuring that resolution
+     * updates are visible to all associated copies.
+     */
+    private var resolved: bool
 
 
     /**
@@ -127,6 +135,31 @@ struct NamespaceImport
         this.qualifiedName = qualifiedName
         this.type = type
         this.extraTokens = new ArrayList(sizeof(Token))
+        this.resolved = false
+    }
+
+
+    /**
+     * Checks whether this imported symbol has been resolved.
+     *
+     * @return                  true if the symbol is marked as resolved;
+     *                          false otherwise.
+     */
+    fun isResolved() -> bool = this.resolved
+
+
+    /**
+    * Marks this imported symbol as resolved.
+    *
+    * Sets the resolution state to true, indicating that the
+    * symbol has been successfully resolved.
+    *
+    * @note                    This method only updates the resolution state
+    *                          and does not perform symbol resolution itself.
+    */
+    fun markResolved()
+    {
+        this.resolved = true
     }
 
 

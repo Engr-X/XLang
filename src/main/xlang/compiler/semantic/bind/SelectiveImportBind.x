@@ -118,6 +118,10 @@ private fun checkPath(
 }
 
 
+// TODO: Implement all matching rules documented on ImportedSymbol.
+// Match by original name, member kind, and any explicit type or signature.
+// Expand bare names and wildcards before deduplicating imports by resolved
+ // declaration and local name. Preserve distinct overloads and aliases.
 private fun checkSelectiveImport(
     sourcePath: pointer<char>,
     sImport: pointer<SelectiveImports>,
@@ -128,6 +132,11 @@ private fun checkSelectiveImport(
 {
     if sImport == null || packageTree == null || diagnostics == null:
         return null
+
+    if !sImport.isAll() && sImport.isResolved():
+        return null
+
+    sImport.markResolved()
 
     val name: pointer<QualifiedName> = sImport.getQualifiedName()
 
@@ -158,7 +167,7 @@ private fun checkSelectiveImport(
         if member == null:
             continue
 
-        // TODO
+        // TODO: Validate the selected field and retain its resolved target.
     }
 
     // step 3: check whether each imported function exists

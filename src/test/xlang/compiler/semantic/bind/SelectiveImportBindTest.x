@@ -12,13 +12,16 @@ import xlang.compiler.parser.program.Member
 import xlang.compiler.parser.program.Modifier
 import xlang.compiler.parser.program.NamespaceImport
 import xlang.compiler.parser.program.PackageDeclaration
+import xlang.compiler.parser.program.Program
 import xlang.compiler.parser.program.QualifiedName
 import xlang.compiler.parser.program.SelectiveImports
 import xlang.compiler.parser.program.Struct
 import xlang.compiler.semantic.NormalizedProgram
 import xlang.compiler.semantic.structure.PackageTree
+import xlang.compiler.semantic.util.ProgramSpliter
 import xlang.compiler.type.NormalType
 import xlang.compiler.type.Type
+import xlang.parser.ASTFile
 import xlang.test.TestCase
 import xlang.test.TestGroup
 import xlang.test.TestUnion
@@ -46,6 +49,10 @@ fun genTest() -> pointer<TestGroup>
         TestCase.TYPE, new TestCase("missingAllModule", missingAllModuleTest), null))
     result.addTestUnion(new TestUnion(
         TestCase.TYPE, new TestCase("samePackage", samePackageTest), null))
+    result.addTestUnion(new TestUnion(
+        TestCase.TYPE, new TestCase("namespaceOnceAfterSplit", namespaceOnceAfterSplitTest), null))
+    result.addTestUnion(new TestUnion(
+        TestCase.TYPE, new TestCase("selectiveOnceAfterSplit", selectiveOnceAfterSplitTest), null))
     return result
 }
 
@@ -87,6 +94,45 @@ private fun runBinding(programs: pointer<ArrayList>, diagnostics: pointer<Diagno
     tree.registerPrograms(programs)
     SelectiveImportBind.bind(programs, tree, diagnostics)
 }
+
+
+private fun checkOnceAfterSplit(declaration: pointer<ImportDeclaration>) -> int
+{
+    val program: pointer<Program> = new Program(null)
+    program.setPackageDeclaration(new PackageDeclaration(String.split("example", ".")))
+    program.getImportDeclarations().push(declaration)
+    program.addMember(Member.fromStruct(new Struct("First", null)))
+    program.addMember(Member.fromStruct(new Struct("Second", null)))
+
+    val files: pointer<ArrayList> = new ArrayList(sizeof(ASTFile))
+    files.push(new ASTFile("Shared.x", program))
+    val diagnostics: pointer<Diagnostics> = new Diagnostics()
+    val programs: pointer<ArrayList> = ProgramSpliter.splitPrograms(files, diagnostics)
+    if programs == null || programs.length != 3 || diagnostics.hasError():
+        return 1
+
+    // Both structs and the generated outer class must share the original host.
+    for (var i: int = 0; i < programs.length; i++):
+    {
+        val item: pointer<NormalizedProgram> = programs.get(i) as pointer<NormalizedProgram>
+        val imported: pointer<ImportDeclaration> = item.getImports().get(0) as pointer<ImportDeclaration>
+        if imported == null || imported.getHost() != declaration.getHost() || imported.isResolved():
+            return 2
+    }
+
+    // Each attempt to resolve the missing target emits one error.
+    SemanticBind.bind(programs, diagnostics)
+    return if declaration.isResolved() && diagnostics.getErrorCount() == 1: 0 else: 3
+}
+
+
+private fun namespaceOnceAfterSplitTest() -> int =
+    checkOnceAfterSplit(ImportDeclaration.fromNamespace(
+        NamespaceImport.fromSingle(makeName("example.Missing"))))
+
+
+private fun selectiveOnceAfterSplitTest() -> int =
+    checkOnceAfterSplit(makeExplicit("example.Missing", "run"))
 
 
 private fun nullArgumentsTest() -> int

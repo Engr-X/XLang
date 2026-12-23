@@ -141,14 +141,24 @@ private fun conflictImportPathError(
 private fun checkNamespaceImport(
     sourcePath: pointer<char>,
     declaration: pointer<ImportDeclaration>,
-    namespaceImport: pointer<NamespaceImport>,
     packageTree: pointer<PackageTree>,
     diagnostics: pointer<Diagnostics>
 )
 {
-    if declaration == null || namespaceImport == null ||
+    if declaration == null || !declaration.isNamespaceImport() ||
         packageTree == null || diagnostics == null:
         return
+
+    if declaration.isResolved():
+        return
+
+    val namespaceImport: pointer<NamespaceImport> =
+        declaration.getHost() as pointer<NamespaceImport>
+
+    if namespaceImport == null:
+        return
+
+    declaration.markResolved()
 
     val fullPath: pointer<ArrayList> = getImportPath(namespaceImport)
 
@@ -249,13 +259,9 @@ private fun checkNamespaceImport(
         if declaration == null || declaration.isSelectiveImport():
             continue
 
-        val namespaceImport: pointer<NamespaceImport> =
-            declaration.getHost() as pointer<NamespaceImport>
-
         checkNamespaceImport(
             program.getSourcePath(),
             declaration,
-            namespaceImport,
             packageTree,
             diagnostics)
     }
