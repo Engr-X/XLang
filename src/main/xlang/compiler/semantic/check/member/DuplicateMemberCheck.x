@@ -48,7 +48,9 @@ import xlang.util.string.StringBuilder
 
 // Members must contain the declarations of one duplicated field name.
 private fun duplicatedVarError(
-    members: pointer<ArrayList>, className: pointer<char>
+    sourcePath: pointer<char>,
+    members: pointer<ArrayList>,
+    className: pointer<char>
 ) -> pointer<Diagnostic>
 {
     if members == null || members.length <= 1:
@@ -73,7 +75,7 @@ private fun duplicatedVarError(
         if fieldName == null:
             fieldName = field.getFieldName()
 
-        locations.pushAll(SourceLocation.fromTokens(null, field.getAllTokens()))
+        locations.pushAll(SourceLocation.fromTokens(sourcePath, field.getAllTokens()))
         count++
     }
 
@@ -90,6 +92,7 @@ private fun duplicatedVarError(
 
 // Report only the declaration that triggered the duplicate signature check.
 private fun duplicatedFuncSignatureError(
+    sourcePath: pointer<char>,
     signature: pointer<FunctionSignature>,
     className: pointer<char>
 ) -> pointer<Diagnostic>
@@ -101,7 +104,7 @@ private fun duplicatedFuncSignatureError(
     if tokens == null:
         return null
 
-    val locations: pointer<ArrayList> = SourceLocation.fromTokens(null, tokens)
+    val locations: pointer<ArrayList> = SourceLocation.fromTokens(sourcePath, tokens)
     val message: pointer<StringBuilder> = new StringBuilder(Diagnostic.METHOD_ALREADY_DEFINED_MSG)
     message.append(signature.toString())
     message.append(Diagnostic.METHOD_ALREADY_DEFINED_IN_CLASS_MSG)
@@ -153,6 +156,7 @@ private fun checkDuplicatedVar(
 
     val entries: pointer<ArrayList> = groups.getEntries()
     val className: pointer<char> = normalisedProgram.getTypeName()
+    val sourcePath: pointer<char> = normalisedProgram.getSourcePath()
 
     for (var i: int = 0; i < entries.length; i++):
     {
@@ -160,7 +164,7 @@ private fun checkDuplicatedVar(
         val group: pointer<ArrayList> = entry.value as pointer<ArrayList>
 
         if group.length > 1:
-            diagnostics.push(duplicatedVarError(group, className))
+            diagnostics.push(duplicatedVarError(sourcePath, group, className))
     }
 }
 
@@ -308,6 +312,7 @@ struct FunctionSignature
 
 
 private fun checkDuplicatedSignatures(
+    sourcePath: pointer<char>,
     registry: pointer<MemberRegistry>,
     signatures: pointer<HashSet>,
     clazz: pointer<Type>,
@@ -328,7 +333,7 @@ private fun checkDuplicatedSignatures(
 
         val signature: pointer<FunctionSignature> = new FunctionSignature(clazz, member)
         if !signatures.addIfAbsent(signature):
-            diagnostics.push(duplicatedFuncSignatureError(signature, className))
+            diagnostics.push(duplicatedFuncSignatureError(sourcePath, signature, className))
     }
 }
 
@@ -338,15 +343,28 @@ private fun checkDuplicatedFunc(
     diagnostics: pointer<Diagnostics>
 )
 {
+    val sourcePath: pointer<char> = normalisedProgram.getSourcePath()
     val clazz: pointer<Type> = normalisedProgram.toType()
     val className: pointer<char> = normalisedProgram.getTypeName()
     val signatures: pointer<HashSet> =
         new HashSet(sizeof(FunctionSignature), signatureEq, signatureHash)
 
     checkDuplicatedSignatures(
-        normalisedProgram.getFunctionRegistry(), signatures, clazz, className, diagnostics)
+        sourcePath,
+        normalisedProgram.getFunctionRegistry(),
+        signatures,
+        clazz,
+        className,
+        diagnostics
+    )
     checkDuplicatedSignatures(
-        normalisedProgram.getConstructorRegistry(), signatures, clazz, className, diagnostics)
+        sourcePath,
+        normalisedProgram.getConstructorRegistry(),
+        signatures,
+        clazz,
+        className,
+        diagnostics
+    )
 }
 
 

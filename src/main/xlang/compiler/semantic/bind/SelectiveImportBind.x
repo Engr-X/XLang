@@ -147,9 +147,22 @@ private fun checkSelectiveImport(
     if sImport.isAll():
         return node
 
-    // step 2: check whether each imported member exists
-    val functions: pointer<ArrayList> = sImport.getImportedFunctions()
+    // step 2: resolve fields by their original names, before aliasing
     val memberDiagnostics: pointer<Diagnostics> = new Diagnostics()
+    val fields: pointer<ArrayList> = sImport.getImportedVariable()
+
+    for (var i: int = 0; i < fields.length; i++):
+    {
+        val member: pointer<ImportedSymbol> = fields.get(i) as pointer<ImportedSymbol>
+
+        if member == null:
+            continue
+
+        // TODO
+    }
+
+    // step 3: check whether each imported function exists
+    val functions: pointer<ArrayList> = sImport.getImportedFunctions()
 
     for (var i: int = 0; i < functions.length; i++):
     {
