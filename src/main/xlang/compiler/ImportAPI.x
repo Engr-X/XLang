@@ -271,6 +271,8 @@ struct ImportAPI
      * available, the corresponding error is recorded with source
      * locations obtained from the field's extra tokens.
      *
+     * @param sourcePath        path of the file containing the matched function
+     *                          declaration, or null if its path is unavailable.
      * @param fieldName         the name of the field to locate.
      * @param type              the expected type of the field.
      * @param diagnostics       the diagnostic collection receiving
@@ -293,6 +295,7 @@ struct ImportAPI
      *                          without being copied or cloned.
      */
     fun findField(
+        sourcePath: pointer<char>,
         fieldName: pointer<char>,
         type: pointer<Type>,
         diagnostics: pointer<Diagnostics>
@@ -342,7 +345,7 @@ struct ImportAPI
                     message.append(fieldName)
                     diagnostics.push(Diagnostic.makeError(
                         code,
-                        SourceLocation.fromTokens(null, field.getExtraTokens()),
+                        SourceLocation.fromTokens(sourcePath, field.getExtraTokens()),
                         message.getText()))
                 }
 
@@ -370,6 +373,8 @@ struct ImportAPI
      * repeated with the first argument removed, allowing functions to
      * be resolved with an explicit receiver argument.
      *
+     * @param sourcePath        path of the file containing the matched function
+     *                          declaration, or null if its path is unavailable.
      * @param funcName          the name of the function to locate.
      * @param argsType          the ordered collection of argument types,
      *                          or null if no arguments are provided.
@@ -385,6 +390,7 @@ struct ImportAPI
      *                          without being copied or cloned.
      */
     fun findFunction(
+        sourcePath: pointer<char>,
         funcName: pointer<char>,
         argsType: pointer<ArrayList>
     ) -> pointer<Function>
@@ -442,7 +448,7 @@ struct ImportAPI
                 NormalType.resolved(this.packagePath, this.classPath, -1))
 
             if receiverType != null && receiverType.equals(currentType):
-                return this.findFunction(funcName, argsType.extract(1, argumentCount))
+                return this.findFunction(sourcePath, funcName, argsType.extract(1, argumentCount))
         }
 
         return null
@@ -450,27 +456,26 @@ struct ImportAPI
 
 
     /**
-     * Finds a function and validates its accessibility and invocation requirements.
+     * Resolves a function for a selective import and checks access and receiver use.
      *
-     * The function is first resolved using the name and argument types
-     * through the basic findFunction method.
+     * SelectiveImportBind requests this lookup through BoundTargetUtil.
+     * The caller supplies the diagnostic collection for the import being checked.
+     * This overload pairs sourcePath with positions from the matched function's
+     * declaration tokens. For example, if Main.x imports a function declared
+     * in Math.x, these positions belong to Math.x.
      *
-     * Static functions must receive exactly the number of declared
-     * parameters. Instance functions may additionally receive one
-     * explicit receiver argument.
+     * A private match reports FUNCTION_IS_NOT_VISIBLE. Otherwise, an instance
+     * function without an explicit receiver reports FUNCTION_IS_NOT_STATIC.
+     * Both cases return null. A missing match or invalid argument count also
+     * returns null but adds no diagnostic. The caller can then report the
+     * missing symbol at the import site if the error count is unchanged.
      *
-     * Private functions are rejected with a FUNCTION_IS_NOT_VISIBLE
-     * diagnostic. Instance functions invoked without an explicit
-     * receiver argument are rejected with a FUNCTION_IS_NOT_STATIC
-     * diagnostic.
-     *
-     * If validation fails, null is returned. When diagnostics is
-     * available, the corresponding error is recorded with source
-     * locations obtained from the function's extra tokens.
-     *
+     * @param sourcePath        path of the file containing the matched function
+     *                          declaration, or null if its path is unavailable.
      * @param funcName          the name of the function to locate.
      * @param argsType          the ordered collection of argument types,
-     *                          or null if no arguments are provided.
+     *                          including the receiver first for an instance
+     *                          function, or null if no arguments are provided.
      * @param diagnostics       the diagnostic collection receiving
      *                          accessibility or invocation errors,
      *                          or null to suppress error reporting.
@@ -478,22 +483,17 @@ struct ImportAPI
      * @return                  the matching Function instance if all
      *                          validation checks succeed, or null otherwise.
      *
-     * @note                    Private visibility is checked before
-     *                          the missing-receiver condition.
-     *
-     * @note                    Argument count mismatches return null
-     *                          without generating a diagnostic.
-     *
      * @note                    The returned function is referenced directly
      *                          without being copied or cloned.
-    */
+     */
     fun findFunction(
+        sourcePath: pointer<char>,
         funcName: pointer<char>,
         argsType: pointer<ArrayList>,
         diagnostics: pointer<Diagnostics>
     ) -> pointer<Function>
     {
-        val function: pointer<Function> = this.findFunction(funcName, argsType)
+        val function: pointer<Function> = this.findFunction(sourcePath, funcName, argsType)
 
         if function == null:
             return null
@@ -532,7 +532,7 @@ struct ImportAPI
                 message.append(funcName)
                 diagnostics.push(Diagnostic.makeError(
                     code,
-                    SourceLocation.fromTokens(null, function.getExtraTokens()),
+                    SourceLocation.fromTokens(sourcePath, function.getExtraTokens()),
                     message.getText()))
             }
 

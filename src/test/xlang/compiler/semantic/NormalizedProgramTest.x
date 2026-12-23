@@ -75,16 +75,16 @@ private fun findFieldFirstMatchTest() -> int
     val diagnostics: pointer<Diagnostics> = new Diagnostics()
 
     // Default visibility is public; mismatching types are skipped before validation.
-    if program.findField("size", type, diagnostics) != first || diagnostics.hasError():
+    if program.findField(null, "size", type, diagnostics) != first || diagnostics.hasError():
         return 1
 
     first.addModifier(Modifier.fromPrivate())
 
     // Reject the first match rather than skipping it for a later public field.
-    if program.findField("size", type, diagnostics) != null || !diagnostics.hasError():
+    if program.findField(null, "size", type, diagnostics) != null || !diagnostics.hasError():
         return 2
 
-    return if program.findField("size", type, null) == null: 0 else: 3
+    return if program.findField(null, "size", type, null) == null: 0 else: 3
 }
 
 
@@ -104,10 +104,10 @@ private fun findFieldVisibilityTest() -> int
     val privateErrors: pointer<Diagnostics> = new Diagnostics()
     val protectedErrors: pointer<Diagnostics> = new Diagnostics()
 
-    if program.findField("privateValue", type, privateErrors) != null || !privateErrors.hasError():
+    if program.findField(null, "privateValue", type, privateErrors) != null || !privateErrors.hasError():
         return 1
 
-    if program.findField("protectedValue", type, protectedErrors) != null ||
+    if program.findField(null, "protectedValue", type, protectedErrors) != null ||
         !protectedErrors.hasError():
         return 2
 
@@ -124,16 +124,16 @@ private fun findFieldStaticTest() -> int
     program.getVariableRegistry().getMembers().push(Member.fromField(field))
     val errors: pointer<Diagnostics> = new Diagnostics()
 
-    if program.findField("size", type, errors) != null || !errors.hasError():
+    if program.findField(null, "size", type, errors) != null || !errors.hasError():
         return 1
 
     field.addModifier(Modifier.fromStatic())
     val diagnostics: pointer<Diagnostics> = new Diagnostics()
 
-    if program.findField("size", type, diagnostics) != field || diagnostics.hasError():
+    if program.findField(null, "size", type, diagnostics) != field || diagnostics.hasError():
         return 2
 
-    return if program.findField("size", type, null) == field: 0 else: 3
+    return if program.findField(null, "size", type, null) == field: 0 else: 3
 }
 
 
@@ -143,7 +143,7 @@ private fun findFieldMissingTest() -> int
     val type: pointer<Type> = Type.fromNormal(NormalType.intType())
     val diagnostics: pointer<Diagnostics> = new Diagnostics()
 
-    if program.findField("size", type, diagnostics) != null:
+    if program.findField(null, "size", type, diagnostics) != null:
         return 1
 
     val field: pointer<Field> = new Field("size", type)
@@ -151,12 +151,12 @@ private fun findFieldMissingTest() -> int
     program.getVariableRegistry().getMembers().push(Member.fromField(field))
     val other: pointer<Type> = Type.fromNormal(NormalType.doubleType())
 
-    if program.findField("missing", type, diagnostics) != null ||
-        program.findField("size", other, diagnostics) != null:
+    if program.findField(null, "missing", type, diagnostics) != null ||
+        program.findField(null, "size", other, diagnostics) != null:
         return 2
 
-    if program.findField(null, type, diagnostics) != null ||
-        program.findField("size", null, diagnostics) != null:
+    if program.findField(null, null, type, diagnostics) != null ||
+        program.findField(null, "size", null, diagnostics) != null:
         return 3
 
     return if diagnostics.hasError(): 4 else: 0
@@ -330,11 +330,11 @@ private fun findFunctionExactTest() -> int
     args.push(intType)
 
     // Return types do not participate; the first matching overload wins.
-    if program.findFunction("add", args) != first:
+    if program.findFunction(null, "add", args) != first:
         return 1
 
     args.set(0, doubleType)
-    return if program.findFunction("add", args) == wrong: 0 else: 2
+    return if program.findFunction(null, "add", args) == wrong: 0 else: 2
 }
 
 
@@ -351,7 +351,7 @@ private fun findFunctionReceiverTest() -> int
     args.push(vector)
 
     // add(Vector, Vector) finds the instance function add(Vector).
-    if program.findFunction("add", args) != function:
+    if program.findFunction(null, "add", args) != function:
         return 1
 
     if args.length != 2:
@@ -362,13 +362,13 @@ private fun findFunctionReceiverTest() -> int
     params.push(new FunctionParam("b", vector))
     val exact: pointer<Function> = new Function("add", params, null)
     members.push(Member.fromFunction(exact))
-    if program.findFunction("add", args) != exact:
+    if program.findFunction(null, "add", args) != exact:
         return 3
 
     val empty: pointer<Function> = new Function("clear", new FunctionParams(), null)
     members.push(Member.fromFunction(empty))
     val receiver: pointer<ArrayList> = args.extract(0, 1)
-    return if program.findFunction("clear", receiver) == empty: 0 else: 4
+    return if program.findFunction(null, "clear", receiver) == empty: 0 else: 4
 }
 
 
@@ -382,15 +382,15 @@ private fun findFunctionNestedReceiverTest() -> int
     val args: pointer<ArrayList> = new ArrayList(sizeof(Type))
     args.push(Type.fromNormal(NormalType.resolved("example.collections", "List$Node", -1)))
 
-    if node.findFunction("clear", args) != function:
+    if node.findFunction(null, "clear", args) != function:
         return 1
 
     args.set(0, Type.fromNormal(NormalType.resolved("example.collections", "Node", -1)))
-    if node.findFunction("clear", args) != null:
+    if node.findFunction(null, "clear", args) != null:
         return 2
 
     args.set(0, Type.fromNormal(NormalType.resolved("other", "List$Node", -1)))
-    return if node.findFunction("clear", args) == null: 0 else: 3
+    return if node.findFunction(null, "clear", args) == null: 0 else: 3
 }
 
 
@@ -405,25 +405,26 @@ private fun findFunctionMissingTest() -> int
     val args: pointer<ArrayList> = new ArrayList(sizeof(Type))
     args.push(Type.fromNormal(NormalType.doubleType()))
 
-    if program.findFunction("add", args) != null:
+    if program.findFunction(null, "add", args) != null:
         return 1
 
     args.set(0, intType)
-    if program.findFunction("missing", args) != null || program.findFunction(null, args) != null:
+    if program.findFunction(null, "missing", args) != null ||
+        program.findFunction(null, null, args) != null:
         return 2
 
-    if program.findFunction("add", null) != null:
+    if program.findFunction(null, "add", null) != null:
         return 3
 
     args.push(intType)
-    if program.findFunction("add", args) != null:
+    if program.findFunction(null, "add", args) != null:
         return 4
 
     val empty: pointer<Function> = new Function("clear", new FunctionParams(), null)
     members.push(Member.fromFunction(empty))
-    if program.findFunction("clear", null) != empty:
+    if program.findFunction(null, "clear", null) != empty:
         return 5
 
     args.clear()
-    return if program.findFunction("clear", args) == empty: 0 else: 6
+    return if program.findFunction(null, "clear", args) == empty: 0 else: 6
 }

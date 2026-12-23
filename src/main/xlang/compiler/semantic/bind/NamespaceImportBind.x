@@ -68,7 +68,7 @@ private fun getImportPath(
 
 
 private fun packageNotFundError(
-    file: pointer<char>,
+    sourcePath: pointer<char>,
     namespaceImport: pointer<NamespaceImport>,
     path: pointer<ArrayList>
 ) -> pointer<Diagnostic>
@@ -81,7 +81,7 @@ private fun packageNotFundError(
         if namespaceImport == null:
             new ArrayList(sizeof(SourceLocation))
         else:
-            SourceLocation.fromTokens(file, namespaceImport.getAllTokens())
+            SourceLocation.fromTokens(sourcePath, namespaceImport.getAllTokens())
 
     return Diagnostic.makeError(
         Diagnostic.PACKAGE_NOT_DEFINED,
@@ -91,7 +91,7 @@ private fun packageNotFundError(
 
 
 private fun cannotFindSymbolError(
-    file: pointer<char>,
+    sourcePath: pointer<char>,
     namespaceImport: pointer<NamespaceImport>,
     symbalName: pointer<char>
 ) -> pointer<Diagnostic>
@@ -106,7 +106,7 @@ private fun cannotFindSymbolError(
         if namespaceImport == null:
             new ArrayList(sizeof(SourceLocation))
         else:
-            SourceLocation.fromTokens(file, namespaceImport.getAllTokens())
+            SourceLocation.fromTokens(sourcePath, namespaceImport.getAllTokens())
 
     return Diagnostic.makeError(
         Diagnostic.CANNOT_FIND_SYMBOL,
@@ -117,18 +117,19 @@ private fun cannotFindSymbolError(
 
 // PRE: namespace import is all type
 private fun conflictImportPathError(
-    path: pointer<char>,
+    sourcePath: pointer<char>,
+    importPath: pointer<char>,
     namespaceImport: pointer<NamespaceImport>,
     packageTree: pointer<PackageTree>
 ) -> pointer<Diagnostic>
 {
     val message: pointer<StringBuilder> = new StringBuilder(Diagnostic.PACKAGE_NAME_CONFLICTS_WITH_TYPE_MSG)
 
-    if path != null:
-        message.append(path)
+    if importPath != null:
+        message.append(importPath)
 
     val locations: pointer<ArrayList> = 
-        SourceLocation.fromTokens(null, namespaceImport.getAllTokens())
+        SourceLocation.fromTokens(sourcePath, namespaceImport.getAllTokens())
 
     return Diagnostic.makeError(
         Diagnostic.PACKAGE_NAME_CONFLICTS_WITH_TYPE,
@@ -138,7 +139,7 @@ private fun conflictImportPathError(
 
 
 private fun checkNamespaceImport(
-    file: pointer<char>,
+    sourcePath: pointer<char>,
     declaration: pointer<ImportDeclaration>,
     namespaceImport: pointer<NamespaceImport>,
     packageTree: pointer<PackageTree>,
@@ -161,7 +162,7 @@ private fun checkNamespaceImport(
 
         if nodes.length <= 0:
             diagnostics.push(packageNotFundError(
-                file,
+                sourcePath,
                 namespaceImport,
                 fullPath))
         elif nodes.length > 1:
@@ -169,6 +170,7 @@ private fun checkNamespaceImport(
             val path: pointer<StringBuilder> =
                 ParserUtil.qnameToString(fullPath)
             diagnostics.push(conflictImportPathError(
+                sourcePath,
                 path.getText(),
                 namespaceImport,
                 packageTree))
@@ -183,7 +185,7 @@ private fun checkNamespaceImport(
     if !packageTree.containPackage(packagePath):
     {
         diagnostics.push(packageNotFundError(
-            file,
+            sourcePath,
             namespaceImport,
             packagePath))
         return
@@ -218,7 +220,7 @@ private fun checkNamespaceImport(
         val symbol: pointer<pointer<char>> =
             fullPath.get(fullPath.length - 1) as pointer<pointer<char>>
         diagnostics.push(cannotFindSymbolError(
-            file,
+            sourcePath,
             namespaceImport,
             symbol.deref))
     }
@@ -251,7 +253,7 @@ private fun checkNamespaceImport(
             declaration.getHost() as pointer<NamespaceImport>
 
         checkNamespaceImport(
-            program.getFilePath(),
+            program.getSourcePath(),
             declaration,
             namespaceImport,
             packageTree,

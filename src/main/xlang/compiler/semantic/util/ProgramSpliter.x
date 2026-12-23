@@ -184,7 +184,7 @@ private fun splitTypeDecl(
         rebuiltStruct.addExtraToken(extraTokens.get(i) as pointer<Token>)
 
     val result: pointer<NormalizedProgram> = NormalizedProgram.fromStruct(
-        outer.getFilePath(),
+        outer.getSourcePath(),
         outer.getPreprocessSettings(),
         outer.getPackageDeclaration(),
         outer.getImports(),
@@ -195,7 +195,7 @@ private fun splitTypeDecl(
     {
         val nestedStruct: pointer<Struct> = nestedStructs.get(i) as pointer<Struct>
         val nestedProgram: pointer<NormalizedProgram> = NormalizedProgram.fromStruct(
-            outer.getFilePath(),
+            outer.getSourcePath(),
             outer.getPreprocessSettings(),
             outer.getPackageDeclaration(),
             outer.getImports(),
@@ -353,7 +353,7 @@ fun splitPrograms(
         if program == null:
             continue
 
-        val splitResult: pointer<ArrayList> = splitProgram(astFile.getFilePath(), program, diagnostics)
+        val splitResult: pointer<ArrayList> = splitProgram(astFile.getSourcePath(), program, diagnostics)
         if splitResult == null:
             return null
 

@@ -127,6 +127,7 @@ fun buildName(
 
 // Finds the first matching public static field in a source or imported type.
 fun findField(
+    sourcePath: pointer<char>,
     node: pointer<PackageNode>,
     fieldName: pointer<char>,
     type: pointer<Type>,
@@ -140,14 +141,14 @@ fun findField(
     {
         val program: pointer<NormalizedProgram> = node.getProgram()
         return if program == null: null else:
-            program.findField(fieldName, type, diagnostics)
+            program.findField(sourcePath, fieldName, type, diagnostics)
     }
 
     if node.isImportedProgram() || node.isSubImportedProgram():
     {
         val importAPI: pointer<ImportAPI> = node.getImportAPI()
         return if importAPI == null: null else:
-            importAPI.findField(fieldName, type, diagnostics)
+            importAPI.findField(sourcePath, fieldName, type, diagnostics)
     }
 
     return null
@@ -155,6 +156,7 @@ fun findField(
 
 
 fun findFunction(
+    sourcePath: pointer<char>,
     node: pointer<PackageNode>,
     funcName: pointer<char>,
     argsType: pointer<ArrayList>,
@@ -168,14 +170,14 @@ fun findFunction(
     {
         val program: pointer<NormalizedProgram> = node.getProgram()
         return if program == null: null else:
-            program.findFunction(funcName, argsType, diagnostics)
+            program.findFunction(sourcePath, funcName, argsType, diagnostics)
     }
 
     if node.isImportedProgram() || node.isSubImportedProgram():
     {
         val importAPI: pointer<ImportAPI> = node.getImportAPI()
         return if importAPI == null: null else:
-            importAPI.findFunction(funcName, argsType, diagnostics)
+            importAPI.findFunction(sourcePath, funcName, argsType, diagnostics)
     }
 
     return null

@@ -43,6 +43,7 @@ import xlang.util.string.StringBuilder
 
 
 private fun moduleNotFoundError(
+    sourcePath: pointer<char>,
     sImport: pointer<SelectiveImports>
 ) -> pointer<Diagnostic>
 {
@@ -58,12 +59,15 @@ private fun moduleNotFoundError(
     message.append(name.toString())
     return Diagnostic.makeError(
         Diagnostic.MODULE_NOT_FOUND,
-        SourceLocation.fromTokens(null, name.getAllTokens()),
+        SourceLocation.fromTokens(sourcePath, name.getAllTokens()),
         message.getText())
 }
 
 
-private fun iMemberNotFoundError(sImport: pointer<ImportedSymbol>) -> pointer<Diagnostic>
+private fun iMemberNotFoundError(
+    sourcePath: pointer<char>,
+    sImport: pointer<ImportedSymbol>
+) -> pointer<Diagnostic>
 {
     if sImport == null:
         return null
@@ -75,32 +79,7 @@ private fun iMemberNotFoundError(sImport: pointer<ImportedSymbol>) -> pointer<Di
     message.append(sImport.toString(false))
     return Diagnostic.makeError(
         Diagnostic.CANNOT_FIND_SYMBOL,
-        SourceLocation.fromTokens(null, sImport.getAllTokens()),
-        message.getText())
-}
-
-
-private fun iMemberNotVisibleError(sImport: pointer<ImportedSymbol>) -> pointer<Diagnostic>
-{
-    if sImport == null:
-        return null
-
-    if !sImport.isFunction() && !sImport.isVariable():
-        return null
-
-    val code: int = if sImport.isFunction():
-            Diagnostic.FUNCTION_IS_NOT_VISIBLE
-        else:
-            Diagnostic.FIELD_IS_NOT_VISIBLE
-    val prefix: pointer<char> = if sImport.isFunction():
-            Diagnostic.FUNCTION_IS_NOT_VISIBLE_MSG
-        else:
-            Diagnostic.FIELD_IS_NOT_VISIBLE_MSG
-    val message: pointer<StringBuilder> = new StringBuilder(prefix)
-    message.append(sImport.toString(false))
-    return Diagnostic.makeError(
-        code,
-        SourceLocation.fromTokens(null, sImport.getAllTokens()),
+        SourceLocation.fromTokens(sourcePath, sImport.getAllTokens()),
         message.getText())
 }
 
@@ -140,6 +119,7 @@ private fun checkPath(
 
 
 private fun checkSelectiveImport(
+    sourcePath: pointer<char>,
     sImport: pointer<SelectiveImports>,
     packagePath: pointer<ArrayList>,
     packageTree: pointer<PackageTree>,
@@ -160,7 +140,7 @@ private fun checkSelectiveImport(
 
     if node == null:
     {
-        diagnostics.push(moduleNotFoundError(sImport))
+        diagnostics.push(moduleNotFoundError(sourcePath, sImport))
         return null
     }
 
@@ -180,10 +160,15 @@ private fun checkSelectiveImport(
 
         val errorCount: int = memberDiagnostics.getErrorCount()
         val function: pointer<Function> = BoundTargetUtil.findFunction(
-            node, member.getName(), member.getParameterTypes(), memberDiagnostics)
+            sourcePath,
+            node,
+            member.getName(),
+            member.getParameterTypes(),
+            memberDiagnostics
+        )
 
         if function == null && memberDiagnostics.getErrorCount() == errorCount:
-            memberDiagnostics.push(iMemberNotFoundError(member))
+            memberDiagnostics.push(iMemberNotFoundError(sourcePath, member))
     }
 
     diagnostics.pushAll(memberDiagnostics)
@@ -252,6 +237,7 @@ private fun selectiveImportsBind(
 
     val imports: pointer<ArrayList> = program.getImports()
     val packagePath: pointer<ArrayList> = program.getPackage()
+    val sourcePath: pointer<char> = program.getSourcePath()
 
     var i: int = imports.length
 
@@ -267,7 +253,7 @@ private fun selectiveImportsBind(
         val selectiveImports: pointer<SelectiveImports> =
             declaration.getHost() as pointer<SelectiveImports>
         val targetNode: pointer<PackageNode> =
-            checkSelectiveImport(selectiveImports, packagePath, packageTree, diagnostics)
+            checkSelectiveImport(sourcePath, selectiveImports, packagePath, packageTree, diagnostics)
 
         if targetNode == null:
             continue

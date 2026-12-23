@@ -80,7 +80,7 @@ struct ASTFile
      * @note                    The path is returned directly without
      *                          being copied or cloned.
      */
-    fun getFilePath() -> pointer<char> =
+    fun getSourcePath() -> pointer<char> =
         this.filePath
 
 

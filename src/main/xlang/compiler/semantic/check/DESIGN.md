@@ -6,27 +6,25 @@ Status: planned. Run after namespace imports, type binding, and selective import
 
 | Pass | Traversal | Output |
 | --- | --- | --- |
-| 1. DeclarationCheck | Field, function, and constructor registries; no bodies or initializers | Validated field and overload tables |
-| 2. BodyCheck | Field initializers, function bodies, constructor bodies, and clinit bodies when represented | Expression types, resolved member references, control flow |
+| 1. MemberCheck | Field, function, and constructor declarations | Duplicate member and invalid modifier diagnostics |
+| 2. BodyCheck | Parameters, field initializers, function and constructor bodies, and clinit bodies when present | Expression types, resolved member references, control flow |
 | 3. DependencyCheck | Bound initialization and call dependencies | Initialization and constructor cycle diagnostics |
 | 4. StructLayout | Struct fields, resolved size expressions, and layout prerequisites | Constant field sizes, offsets, alignment, and struct memSize |
 
 Visit each normalized program, including nested programs, once when collecting each
 pass's inputs. Dependency analysis may then iterate its graphs without rewalking the AST.
 
-## 1. DeclarationCheck
+## 1. MemberCheck
 
-Check fields, functions, and constructors in one pass over each program. Keep a
-field name set and one signature set shared by functions and constructors.
-Share parameter validation between functions and constructors. Do not enter initializers
-or bodies until declaration tables for all programs are available.
+Limit this pass to duplicate members and modifier legality. Check which modifiers
+and combinations are allowed on fields, functions, constructors, and parameters.
+Use bound parameter types to compare signatures. Leave initializers and bodies
+to BodyCheck.
 
 ### Fields
 
 - Reject duplicate field names within a type, regardless of field type.
 - Report all declaration locations for each duplicate name.
-- Validate field modifiers and storage types.
-- Allow blob field declarations provisionally; defer constant-size validation until the final StructLayout pass.
 
 ### Functions and constructors
 
@@ -35,9 +33,7 @@ or bodies until declaration tables for all programs are available.
 - Return types and parameter names do not distinguish overloads.
 - Use `Type.equals`; do not compare `memSize` or require layout to be known.
 - Reject duplicate signatures and report every conflicting declaration.
-- Check duplicate parameter names, parameter types, and allowed modifiers.
-- Validate function return types and constructor-specific declaration rules.
-- Do not enter bodies until all callable tables are available.
+- Share one signature set between functions and constructors of the same type.
 
 ## 2. BodyCheck
 
@@ -47,8 +43,11 @@ and control-flow analysis in one recursive traversal.
 Context: current program/callable, expected return type, lexical scopes, loop depth,
 and static or instance context.
 
-- Register parameters and process local declarations in source order.
-- Maintain block scopes; check duplicate local names and valid uses.
+- Register function and constructor parameters in declaration order before entering
+  the body. Register them even when the declaration has no body.
+- Process local declarations in source order and maintain block scopes. Use the
+  same scope insertion rules and duplicate-variable diagnostic for parameters
+  and locals. This also catches a local redeclaring a parameter in the same scope.
 - Verify that variable references resolve to declarations allowed at their use sites.
   Report undefined variables here, including references inside blob size expressions.
 - Infer and record expression types bottom-up, using expected types where needed.

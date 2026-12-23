@@ -274,6 +274,9 @@ struct Diagnostic
     // Diagnostic code for a method signature declared more than once in the same class.
     static val METHOD_ALREADY_DEFINED: int = 33
 
+    // Diagnostic code for incompatible modifiers on the same declaration.
+    static val ILLEGAL_COMBINATION_OF_MODIFIERS: int = 34
+
 
     // Message for an invalid token.
     static val INVALID_CHARACTER_MSG: pointer<char> = "invalid token: "
@@ -382,6 +385,9 @@ struct Diagnostic
 
     // Message segment between the duplicate method signature and its owning class name.
     static val METHOD_ALREADY_DEFINED_IN_CLASS_MSG: pointer<char> = " is already defined in class "
+
+    // Append the conflicting modifiers.
+    static val ILLEGAL_COMBINATION_OF_MODIFIERS_MSG: pointer<char> = "illegal combination of modifiers: "
 
 
     /**

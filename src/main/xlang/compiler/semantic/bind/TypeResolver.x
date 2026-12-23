@@ -39,14 +39,16 @@ import xlang.compiler.type.FunctionType
 import xlang.compiler.type.NormalType
 import xlang.compiler.type.Type
 import xlang.lexer.Token
-import xlang.parser.ParserUtil
 import xlang.util.ArrayList
 import xlang.util.HashMap
 import xlang.util.string.String
 import xlang.util.string.StringBuilder
 
 
-private fun cannotResolveType(type: pointer<NormalType>) -> pointer<Diagnostic>
+private fun cannotResolveTypeError(
+    sourcePath: pointer<char>,
+    type: pointer<NormalType>
+) -> pointer<Diagnostic>
 {
     val message: pointer<StringBuilder> =
         new StringBuilder(Diagnostic.CANNOT_RESOLVE_TYPE_MSG)
@@ -65,12 +67,15 @@ private fun cannotResolveType(type: pointer<NormalType>) -> pointer<Diagnostic>
 
     return Diagnostic.makeError(
         Diagnostic.CANNOT_RESOLVE_TYPE,
-        SourceLocation.fromTokens(null, tokens),
+        SourceLocation.fromTokens(sourcePath, tokens),
         message.getText())
 }
 
 
-private fun typeIsNotVisible(type: pointer<NormalType>) -> pointer<Diagnostic>
+private fun typeIsNotVisibleError(
+    sourcePath: pointer<char>,
+    type: pointer<NormalType>
+) -> pointer<Diagnostic>
 {
     val message: pointer<StringBuilder> =
         new StringBuilder(Diagnostic.CLASS_IS_NOT_VISIBLE_MSG)
@@ -89,7 +94,7 @@ private fun typeIsNotVisible(type: pointer<NormalType>) -> pointer<Diagnostic>
 
     return Diagnostic.makeError(
         Diagnostic.CLASS_IS_NOT_VISIBLE,
-        SourceLocation.fromTokens(null, tokens),
+        SourceLocation.fromTokens(sourcePath, tokens),
         message.getText())
 }
 
@@ -99,6 +104,8 @@ private fun isNodePublic(node: pointer<PackageNode>) -> bool
 
 
 private fun findNodeByPath(
+    sourcePath: pointer<char>,
+    unsolvedType: pointer<NormalType>,
     qname: pointer<ArrayList>,
     currentNode: pointer<PackageNode>,
     sameTypeTree: bool,
@@ -111,20 +118,7 @@ private fun findNodeByPath(
     if !sameTypeTree && !isNodePublic(currentNode):
     {
         if diagnostics != null:
-        {
-            val message: pointer<StringBuilder> =
-                new StringBuilder(Diagnostic.CLASS_IS_NOT_VISIBLE_MSG)
-            val qualifiedName: pointer<ArrayList> =
-                BoundTargetUtil.getPackTypeName(currentNode)
-
-            if qualifiedName != null:
-                message.append(ParserUtil.qnameToString(qualifiedName))
-
-            diagnostics.push(Diagnostic.makeError(
-                Diagnostic.CLASS_IS_NOT_VISIBLE,
-                new ArrayList(sizeof(SourceLocation)),
-                message.getText()))
-        }
+            diagnostics.push(typeIsNotVisibleError(sourcePath, unsolvedType))
 
         return null
     }
@@ -150,20 +144,14 @@ private fun findNodeByPath(
     if nextNode == null:
     {
         if diagnostics != null:
-        {
-            val message: pointer<StringBuilder> =
-                new StringBuilder(Diagnostic.CANNOT_RESOLVE_TYPE_MSG)
-            message.append(ParserUtil.qnameToString(qname))
-            diagnostics.push(Diagnostic.makeError(
-                Diagnostic.CANNOT_RESOLVE_TYPE,
-                new ArrayList(sizeof(SourceLocation)),
-                message.getText()))
-        }
+            diagnostics.push(cannotResolveTypeError(sourcePath, unsolvedType))
 
         return null
     }
 
     return findNodeByPath(
+        sourcePath,
+        unsolvedType,
         qname.extract(1, qname.length),
         nextNode,
         sameTypeTree,
@@ -172,7 +160,9 @@ private fun findNodeByPath(
 
 
 private fun fullpathFind(
+    sourcePath: pointer<char>,
     packageTree: pointer<PackageTree>,
+    unsolvedType: pointer<NormalType>,
     qname: pointer<ArrayList>,
     diagnostics: pointer<Diagnostics>
 ) -> pointer<PackageNode>
@@ -184,13 +174,7 @@ private fun fullpathFind(
 
     if result == null:
     {
-        val message: pointer<StringBuilder> =
-            new StringBuilder(Diagnostic.CANNOT_RESOLVE_TYPE_MSG)
-        message.append(ParserUtil.qnameToString(qname))
-        diagnostics.push(Diagnostic.makeError(
-            Diagnostic.CANNOT_RESOLVE_TYPE,
-            new ArrayList(sizeof(SourceLocation)),
-            message.getText()))
+        diagnostics.push(cannotResolveTypeError(sourcePath, unsolvedType))
         return null
     }
 
@@ -200,13 +184,7 @@ private fun fullpathFind(
     {
         if !isNodePublic(current):
         {
-            val message: pointer<StringBuilder> =
-                new StringBuilder(Diagnostic.CLASS_IS_NOT_VISIBLE_MSG)
-            message.append(ParserUtil.qnameToString(qname))
-            diagnostics.push(Diagnostic.makeError(
-                Diagnostic.CLASS_IS_NOT_VISIBLE,
-                new ArrayList(sizeof(SourceLocation)),
-                message.getText()))
+            diagnostics.push(typeIsNotVisibleError(sourcePath, unsolvedType))
             return null
         }
 
@@ -293,15 +271,18 @@ private fun normalTypeBind(
         }
     }
 
+    val sourcePath: pointer<char> = currentProgram.getSourcePath()
     var matchedNode: pointer<PackageNode> = null
 
     // fullpath check if we cannot find
     if firstMatchedNode == null:
-        matchedNode = fullpathFind(packageTree, typeQName, diagnostics)
+        matchedNode = fullpathFind(sourcePath, packageTree, unsolvedType, typeQName, diagnostics)
 
     // continue check qname after firstMatchedNode
     else:
         matchedNode = findNodeByPath(
+            sourcePath,
+            unsolvedType,
             typeQName.extract(1, typeQNameLength),
             firstMatchedNode,
             sameTypeTree,

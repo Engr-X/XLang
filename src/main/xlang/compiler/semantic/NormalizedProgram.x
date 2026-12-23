@@ -222,7 +222,7 @@ struct NormalizedProgram
     /**
      * Creates a normalized program whose body is a structure declaration.
      *
-     * @param filePath          the path of the source file from which this normalized program originates
+     * @param sourcePath          the path of the source file from which this normalized program originates
      * @param preprocessSettings
      *                          a pointer to the preprocessing-setting collection,
      *                           or {@code null} to create an empty collection
@@ -237,7 +237,7 @@ struct NormalizedProgram
      * @return                  a pointer to the newly created normalized program
      */
     static fun fromStruct(
-        filePath: pointer<char>,
+        sourcePath: pointer<char>,
         preprocessSettings: pointer<ArrayList>,
         packageDeclaration: pointer<PackageDeclaration>,
         imports: pointer<ArrayList>,
@@ -249,7 +249,7 @@ struct NormalizedProgram
         val variableRegistry: pointer<MemberRegistry> = NormalizedProgram.variableRegistryFrom(body)
         val constructorRegistry: pointer<MemberRegistry> = NormalizedProgram.constructorRegistryFrom(body)
         val result: pointer<NormalizedProgram> = new NormalizedProgram(
-            filePath,
+            sourcePath,
             preprocessSettings,
             packageDeclaration,
             imports,
@@ -270,7 +270,7 @@ struct NormalizedProgram
      * The path identifies the source file associated with this
      * normalized program.
      */
-    private var filePath: pointer<char>
+    private var sourcePath: pointer<char>
 
 
     /**
@@ -352,7 +352,7 @@ struct NormalizedProgram
      * normalized member registries. The lists themselves are stored inside
      * those registries.
      *
-     * @param filePath          the path of the source file from which this normalized program originates
+     * @param sourcePath          the path of the source file from which this normalized program originates
      * @param preprocessSettings
      *                          a pointer to the preprocessing-setting
      *                          collection, or {@code null} to create an empty
@@ -372,7 +372,7 @@ struct NormalizedProgram
      * @param parrent           the enclosing normalized program, or null for a top-level program
      */
     private constructor(
-        filePath: pointer<char>,
+        sourcePath: pointer<char>,
         preprocessSettings: pointer<ArrayList>,
         packageDeclaration: pointer<PackageDeclaration>,
         imports: pointer<ArrayList>,
@@ -399,7 +399,7 @@ struct NormalizedProgram
             else:
                 imports
 
-        this.filePath = filePath
+        this.sourcePath = sourcePath
         this.host = host
         this.children = null
         this.parrent = parrent
@@ -787,6 +787,8 @@ struct NormalizedProgram
      * available, the corresponding error is recorded with source
      * locations obtained from the field's extra tokens.
      *
+     * @param sourcePath        path of the file containing the matched function
+     *                          declaration, or null if its path is unavailable.
      * @param fieldName         the name of the field to locate.
      * @param type              the expected type of the field.
      * @param diagnostics       the diagnostic collection receiving
@@ -809,10 +811,11 @@ struct NormalizedProgram
      *                          without being copied or cloned.
      */
     fun findField(
+        sourcePath: pointer<char>,
         fieldName: pointer<char>,
         type: pointer<Type>,
         diagnostics: pointer<Diagnostics>
-    ) -> pointer<Field> = this.api.findField(fieldName, type, diagnostics)
+    ) -> pointer<Field> = this.api.findField(sourcePath, fieldName, type, diagnostics)
 
 
     /**
@@ -829,6 +832,8 @@ struct NormalizedProgram
      * repeated with the first argument removed, allowing functions to
      * be resolved with an explicit receiver argument.
      *
+     * @param sourcePath        path of the file containing the matched function
+     *                          declaration, or null if its path is unavailable.
      * @param funcName          the name of the function to locate.
      * @param argsType          the ordered collection of argument types,
      *                          or null if no arguments are provided.
@@ -844,9 +849,10 @@ struct NormalizedProgram
      *                          without being copied or cloned.
      */
     fun findFunction(
+        sourcePath: pointer<char>,
         funcName: pointer<char>,
         argsType: pointer<ArrayList>
-    ) -> pointer<Function> = this.api.findFunction(funcName, argsType)
+    ) -> pointer<Function> = this.api.findFunction(sourcePath, funcName, argsType)
 
 
     /**
@@ -888,10 +894,11 @@ struct NormalizedProgram
      *                          without being copied or cloned.
     */
     fun findFunction(
+        sourcePath: pointer<char>,
         funcName: pointer<char>,
         argsType: pointer<ArrayList>,
         diagnostics: pointer<Diagnostics>
-    ) -> pointer<Function> = this.api.findFunction(funcName, argsType, diagnostics)
+    ) -> pointer<Function> = this.api.findFunction(sourcePath, funcName, argsType, diagnostics)
 
 
     /**
@@ -945,6 +952,6 @@ struct NormalizedProgram
      * @note                    The path is returned directly without
      *                          being copied or cloned.
      */
-    fun getFilePath() -> pointer<char> =
-        this.filePath
+    fun getSourcePath() -> pointer<char> =
+        this.sourcePath
 }
