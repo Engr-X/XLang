@@ -768,7 +768,7 @@ struct ExpressionDesugar
 
         tokens.push(resultItem.ref)
 
-        return Expression.fromAtom(new Atom(Atom.INTEGER_IMM_KIND, tokens))
+        return Expression.fromAtom(Atom.fromInt(tokens))
     }
 
 

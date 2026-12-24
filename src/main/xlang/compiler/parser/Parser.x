@@ -801,23 +801,23 @@ private fun makeAtom(results: pointer<ArrayList>) -> pointer<*>
     tokens.push(token.ref)
 
     if token.kind == Tokenizer.KW_NULL:
-        return new Atom(Atom.NULL_IMM_KIND, tokens)
+        return Atom.fromNull(tokens)
     elif token.kind == Tokenizer.KW_TRUE || token.kind == Tokenizer.KW_FALSE:
-        return new Atom(Atom.BOOL_IMM_KIND, tokens)
+        return Atom.fromTrue(tokens)
     elif token.kind == Tokenizer.TK_CHAR:
-        return new Atom(Atom.CHAR_IMM_KIND, tokens)
+        return Atom.fromChar(tokens)
     elif token.kind == Tokenizer.TK_STRING:
-        return new Atom(Atom.STRING_IMM_KIND, tokens)
+        return Atom.fromStringImm(tokens)
     elif token.kind == Tokenizer.TK_INTEGER:
-        return new Atom(Atom.INTEGER_IMM_KIND, tokens)
+        return Atom.fromInt(tokens)
     elif token.kind == Tokenizer.TK_LONG:
-        return new Atom(Atom.LONG_IMM_KIND, tokens)
+        return Atom.fromLong(tokens)
     elif token.kind == Tokenizer.TK_FLOAT:
-        return new Atom(Atom.FLOAT_IMM_KIND, tokens)
+        return Atom.fromFloat(tokens)
     elif token.kind == Tokenizer.TK_DOUBLE || token.kind == Tokenizer.TK_LONG_DOUBLE:
-        return new Atom(Atom.DOUBLE_IMM_KIND, tokens)
+        return Atom.fromDouble(tokens)
     elif token.kind == Tokenizer.TK_IDENTIFIER:
-        return new Atom(Atom.IDENTIFIER_KIND, tokens)
+        return Atom.fromIdentifier(tokens)
     else:
         return null
 }
@@ -1029,7 +1029,7 @@ private inline fun makeLoopCondition() -> pointer<Expression>
     val resultItem: pointer<*> = token as pointer<*>
 
     tokens.push(resultItem.ref)
-    return Expression.fromAtom(new Atom(Atom.BOOL_IMM_KIND, tokens))
+    return Expression.fromAtom(Atom.fromTrue(tokens))
 }
 
 private inline fun buildForHeader(

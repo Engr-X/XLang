@@ -27,11 +27,13 @@ package xlang.compiler.lexer
 
 import xlang.Diagnostics
 import xlang.compiler.lexer.Tokenizer
+import xlang.compiler.parser.expression.Atom
 import xlang.lexer.Token
 import xlang.lexer.TokenList
 import xlang.test.TestCase
 import xlang.test.TestGroup
 import xlang.test.TestUnion
+import xlang.util.ArrayList
 import xlang.util.string.String
 
 
@@ -48,6 +50,12 @@ fun genTest() -> pointer<TestGroup>
 
     result.addTestUnion(pureTokenizeUnion)
     result.addTestUnion(tokenizeUnion)
+    result.addTestUnion(new TestUnion(
+        TestCase.TYPE, new TestCase("integerAtoms", integerAtomsTest), null))
+    result.addTestUnion(new TestUnion(
+        TestCase.TYPE, new TestCase("floatingPointAtoms", floatingPointAtomsTest), null))
+    result.addTestUnion(new TestUnion(
+        TestCase.TYPE, new TestCase("stringAndIdentifierAtoms", stringAndIdentifierAtomsTest), null))
 
     return result
 }
@@ -416,6 +424,116 @@ private fun stringEscapeTest() -> int
     texts[21] = Token.EOF_STRING
 
     return checkPureTokens("str1=\"hello, this is my own program language!!!\"; str2=\"hello, world\"; /* this is a test */ str3=\"\\0\"; /* /* perfect */ str4=null; q=\"a\\\"b\"", kinds, texts, 22)
+}
+
+
+private fun atomTokens(token: pointer<Token>) -> pointer<ArrayList>
+{
+    // Match the pointer slots used by Parser.makeAtom.
+    val tokens: pointer<ArrayList> = new ArrayList(sizeof(pointer<*>))
+    tokens.push(token.ref)
+    return tokens
+}
+
+
+private fun floatingPointAtomsTest() -> int
+{
+    val diagnostics: pointer<Diagnostics> = new Diagnostics()
+    val tokens: pointer<TokenList> = Tokenizer.pureTokenize("1.25f + 16777216.5", diagnostics)
+    if tokens == null || diagnostics.hasError() || tokens.length() != 4:
+        return 1
+
+    val single: pointer<Atom> = Atom.fromFloat(atomTokens(tokens.get(0)))
+    if single == null || !single.isFloatImm() || single.getFloatImm() != 1.25f:
+        return 2
+
+    // This value is exact in double but loses its fractional part in float.
+    val wide: pointer<Atom> = Atom.fromDouble(atomTokens(tokens.get(2)))
+    if wide == null || !wide.isDoubleImm() || wide.getDoubleImm() != 16777216.5:
+        return 3
+
+    return 0
+}
+
+
+private fun stringAndIdentifierAtomsTest() -> int
+{
+    val diagnostics: pointer<Diagnostics> = new Diagnostics()
+    val tokens: pointer<TokenList> = Tokenizer.pureTokenize("s = \"Hello, World\"", diagnostics)
+    if tokens == null || diagnostics.hasError() || tokens.length() != 4:
+        return 1
+
+    val literal: pointer<Token> = tokens.get(2)
+    val str: pointer<Atom> = Atom.fromStringImm(atomTokens(literal))
+    if str == null || !str.isStringImm() || str.getStringImm() != literal.text:
+        return 2
+    if !String.streq(str.getStringImm(), "Hello, World"):
+        return 3
+
+    val name: pointer<Token> = tokens.get(0)
+    val ident: pointer<Atom> = Atom.fromIdentifier(atomTokens(name))
+    if ident == null || !ident.isIdentifier() || ident.getIdentifier() != name.text:
+        return 4
+    if !String.streq(ident.getIdentifier(), "s"):
+        return 5
+
+    return 0
+}
+
+
+private fun checkIntegerAtom(token: pointer<Token>, kind: int, expected: long) -> bool
+{
+    if token == null || token.kind != kind:
+        return false
+
+    if kind == Tokenizer.TK_INTEGER:
+    {
+        val integer: pointer<Atom> = Atom.fromInt(atomTokens(token))
+        return integer != null && (integer.getIntImm() as long) == expected
+    }
+
+    val wide: pointer<Atom> = Atom.fromLong(atomTokens(token))
+    return wide != null && wide.getLongImm() == expected
+}
+
+
+private fun checkIntegerPair(source: pointer<char>, kind: int, left: long, right: long) -> bool
+{
+    val diagnostics: pointer<Diagnostics> = new Diagnostics()
+    val tokens: pointer<TokenList> = Tokenizer.pureTokenize(source, diagnostics)
+    if tokens == null || diagnostics.hasError():
+        return false
+
+    // Unary minus is a separate token. The atom holds the positive magnitude.
+    val index: int = if right < 0L: 3 else: 2
+    if tokens.length() != index + 2 || checkTokenAt(tokens, 1, Tokenizer.PLUS, "+") != 0:
+        return false
+    if right < 0L && checkTokenAt(tokens, 2, Tokenizer.MINUS, "-") != 0:
+        return false
+
+    val magnitude: long = if right < 0L: -right else: right
+    return checkIntegerAtom(tokens.get(0), kind, left) &&
+        checkIntegerAtom(tokens.get(index), kind, magnitude)
+}
+
+
+private fun integerAtomsTest() -> int
+{
+    if !checkIntegerPair("1 + 1", Tokenizer.TK_INTEGER, 1L, 1L):
+        return 1
+    if !checkIntegerPair("1 + -2", Tokenizer.TK_INTEGER, 1L, -2L):
+        return 2
+    if !checkIntegerPair("010 + 0009", Tokenizer.TK_INTEGER, 10L, 9L):
+        return 3
+    if !checkIntegerPair("0 + 0x2A", Tokenizer.TK_INTEGER, 0L, 42L):
+        return 4
+    if !checkIntegerPair("1L + -2L", Tokenizer.TK_LONG, 1L, -2L):
+        return 5
+    if !checkIntegerPair("000L + 010l", Tokenizer.TK_LONG, 0L, 10L):
+        return 6
+    if !checkIntegerPair("4294967296L + 0X1Fl", Tokenizer.TK_LONG, 4294967296L, 31L):
+        return 7
+    return 0
 }
 
 

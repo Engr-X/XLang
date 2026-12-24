@@ -208,7 +208,6 @@ struct Expression
      */
     private var kind: int
 
-
     /**
      * A pointer to the concrete expression node represented by this wrapper.
      *
@@ -280,7 +279,7 @@ struct Expression
      *
      * @return                  this {@code Expression} instance
      */
-    fun setType(inferredType: pointer<Type>) -> pointer<Atom>
+    fun setType(inferredType: pointer<Type>) -> pointer<Expression>
     {
         this.inferredType = inferredType
         return this

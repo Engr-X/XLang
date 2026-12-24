@@ -200,6 +200,6 @@ struct SizeOf
         val tokenValue: pointer<*> = token as pointer<*>
 
         tokens.push(tokenValue.ref)
-        return Expression.fromAtom(new Atom(Atom.INTEGER_IMM_KIND, tokens))
+        return Expression.fromAtom(Atom.fromInt(tokens))
     }
 }

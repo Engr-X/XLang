@@ -153,13 +153,71 @@ int filesize(const x_char* const path)
 }
 
 
+// The caller provides at least size + 1 x_char slots, one per input byte plus NUL.
+static void decode_utf8(x_char* dest, const unsigned char* bytes, size_t size)
+{
+    size_t i = 0;
+
+    // Skip a UTF-8 BOM only at the beginning of the file.
+    if (size >= 3 && bytes[0] == 0xEF && bytes[1] == 0xBB && bytes[2] == 0xBF)
+        i = 3;
+
+    while (i < size)
+    {
+        const unsigned char lead = bytes[i++];
+        if (lead < 0x80)
+        {
+            *dest++ = lead;
+            continue;
+        }
+
+        if (lead < 0xC2 || lead > 0xF4)
+        {
+            *dest++ = 0xFFFD;
+            continue;
+        }
+
+        int remaining = lead < 0xE0 ? 1 : (lead < 0xF0 ? 2 : 3);
+        x_char codepoint = lead & (0x3F >> remaining);
+
+        // Restrict the second byte to exclude overlong encodings, surrogates
+        // and values above U+10FFFF.
+        unsigned char lower = 0x80;
+        unsigned char upper = 0xBF;
+        if (lead == 0xE0) lower = 0xA0;
+        if (lead == 0xED) upper = 0x9F;
+        if (lead == 0xF0) lower = 0x90;
+        if (lead == 0xF4) upper = 0x8F;
+
+        while (remaining > 0)
+        {
+            if (i == size || bytes[i] < lower || bytes[i] > upper)
+            {
+                // Leave the offending byte for the next iteration.
+                codepoint = 0xFFFD;
+                break;
+            }
+
+            codepoint = (codepoint << 6) | (bytes[i++] & 0x3F);
+            lower = 0x80;
+            upper = 0xBF;
+            remaining--;
+        }
+
+        *dest++ = codepoint;
+    }
+
+    *dest = XLANG_NULL_CHAR;
+}
+
+
 int read(x_char* const dest, const x_char* const path)
 {
     if (dest == NULL || path == NULL)
         return -1;
     
     char* narrow_path = (char*)(malloc((xchar_strlen(path) + 1) * sizeof(char)));
-    char* bytes;
+    unsigned char* bytes;
     FILE* file;
     int size;
     size_t read_size;
@@ -181,7 +239,7 @@ int read(x_char* const dest, const x_char* const path)
     if (file == NULL)
         return -2;
 
-    bytes = (char*)(malloc((size_t)size + 1));
+    bytes = malloc((size_t)size + 1);
     if (bytes == NULL)
     {
         fclose(file);
@@ -191,23 +249,11 @@ int read(x_char* const dest, const x_char* const path)
     read_size = fread(bytes, 1, (size_t)size, file);
     fclose(file);
 
-    if (read_size != (size_t)size)
-    {
-        for (size_t i = 0; i < read_size; i++)
-            dest[i] = (unsigned char)bytes[i];
-
-        dest[read_size] = 0;
-        free(bytes);
-        return -3;
-    }
-
-    for (int i = 0; i < size; i++)
-        dest[i] = (unsigned char)bytes[i];
-
-    dest[size] = 0;
+    decode_utf8(dest, bytes, read_size);
     free(bytes);
 
-    return size;
+    // Preserve the native API's byte count even when fewer code points were written.
+    return read_size == (size_t)size ? size : -3;
 }
 
 

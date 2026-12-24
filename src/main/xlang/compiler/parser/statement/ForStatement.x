@@ -402,7 +402,7 @@ struct ForStatement
         val resultItem: pointer<*> = token as pointer<*>
 
         tokens.push(resultItem.ref)
-        return Expression.fromAtom(new Atom(Atom.BOOL_IMM_KIND, tokens))
+        return Expression.fromAtom(Atom.fromTrue(tokens))
     }
 
 
