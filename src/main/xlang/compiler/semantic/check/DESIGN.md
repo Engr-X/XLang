@@ -7,72 +7,80 @@ Status: planned. Run after namespace imports, type binding, and selective import
 | Pass | Traversal | Output |
 | --- | --- | --- |
 | 1. MemberCheck | Field, function, and constructor declarations | Duplicate field names and invalid modifiers |
-| 2. BodyCheck | Parameters, field initializers, function and constructor bodies, and clinit bodies when present | Expression types, resolved member references, control flow |
-| 3. DependencyCheck | Bound initialization and call dependencies | Initialization and constructor cycle diagnostics |
-| 4. StructLayout | Struct fields, resolved size expressions, and layout prerequisites | Constant field sizes, offsets, alignment, and struct memSize |
+| 2. FieldCheck | Static fields first, then instance fields | Field types, resolved initializers and initialization dependency diagnostics |
+| 3. BodyCheck | Constructors, initialization blocks and functions | Typed bodies, resolved calls and control flow |
+| 4. StructLayout | Field blob sizes and layout prerequisites | Folded sizes, field offsets, alignment and total instance size |
 
-Visit each normalized program, including nested programs, once when collecting each
-pass's inputs. Dependency analysis may then iterate its graphs without rewalking the AST.
+`SemanticCheck` runs each pass across all normalized programs, including nested
+programs, before starting the next pass.
+
+### Shared ExpressionCheck
+
+`FieldCheck` and `BodyCheck` call `ExpressionCheck` during their own traversals.
+The caller supplies the current scope, receiver context and expected type when
+available. The checker resolves names, fields, overloads and constructors,
+validates visibility and receivers, and records inferred types and resolved
+targets on the AST. It checks operands, arguments, assignments, writable targets,
+casts, indexes and conditions. For blob sizes it checks name resolution and
+integer types. Only `StructLayout` requires field sizes to be constant.
 
 ## 1. MemberCheck
 
 Check for duplicate field names and validate modifiers and their combinations
 on fields, functions, constructors, and parameters. Defer duplicate function and
 constructor signatures to the unified duplicate declaration check.
-Leave initializers and bodies to BodyCheck.
+Leave field initializers to FieldCheck and executable bodies to BodyCheck.
 
 ### Fields
 
 - Reject duplicate field names within a type, regardless of field type.
 - Report all declaration locations for each duplicate name.
 
-## 2. BodyCheck
+## 2. FieldCheck
 
-Combine statement checking, expression checking, type deduction, return checking,
-and control-flow analysis in one recursive traversal.
+Run two traversals using the same recursive field checker. Visit static fields
+across all programs first, then instance fields. For each field, check the
+initializer against its declared type or infer the omitted type. Check any
+blob size expression through `ExpressionCheck`.
 
-Context: current program/callable, expected return type, lexical scopes, loop depth,
-and static or instance context.
+### Recursive field resolution
 
-- Register function and constructor parameters in declaration order before entering
-  the body. Register them even when the declaration has no body.
-- Process local declarations in source order and maintain block scopes. Use the
-  same scope insertion rules and duplicate-variable diagnostic for parameters
-  and locals. This also catches a local redeclaring a parameter in the same scope.
-- Verify that variable references resolve to declarations allowed at their use sites.
-  Report undefined variables here, including references inside blob size expressions.
-- Infer and record expression types bottom-up, using expected types where needed.
-- Resolve fields, overloads, and constructors; validate visibility and receivers.
-- Check operands, arguments, assignments, writable targets, casts, indexes, and conditions.
-- Infer omitted local types from initializers; diagnose cases without enough information.
-- Check field initializers against declared types and initialization scope rules.
-- Check each return value against the callable's return rules.
-- Propagate fallthrough, return, break, and continue outcomes through blocks and branches.
-- Reject invalid break/continue and non-void functions that may fall through.
-- Detect unreachable statements from the same flow results.
-- Visit all components of unexpanded for loops and multi-variable declarations if present.
-- Retain resolved field and call targets for dependency analysis.
-- Check size-expression types, but defer their constant values and `sizeof` layout results.
+Track each field's state across both traversals.
 
-## 3. DependencyCheck
+- `UNRESOLVED` — mark the field `RESOLVING` before checking its initializer.
+- `RESOLVING` — if a required value depends on a field already on the active
+  path, report the cycle with the relevant accesses. Diagnose circular type
+  inference separately when the type itself cannot be determined.
+- `RESOLVED` — reuse the checked field type and initialization requirements.
 
-Run a separate traversal after BodyCheck has resolved variable references and call
-targets. This pass checks initialization and constructor cycles only; it does not
-evaluate blob sizes, assign field offsets, or calculate struct memSize.
+When an initializer needs another field's value, recursively check that field.
+A declared type can settle type inference while the initializer still depends
+on an unfinished value. Track failures so dependent checks can stop without
+reporting the same error again.
 
-### Initialization and constructor dependencies
+### 2.1 Static fields
 
-An initialization edge `A -> B` means initializing A requires B; it is not merely
-a reference to B's type.
+Check initializers in static scope. Reject uses of an implicit instance receiver.
+Follow required field reads across types and files. For calls and constructor
+invocations, request and cache initialization dependencies on demand.
 
-- Collect static field reads from initializers, including cross-type references.
+### 2.2 Instance fields
+
+Check initializers with the declaring type as the receiver. Reuse static field
+results and check instance dependencies, including reads of unfinished fields.
+Share the results across all constructors of the type.
+
+### Initialization dependencies
+
+An edge `A -> B` means that initializing A requires B's value. A reference to
+B's type alone creates no such edge.
+
 - Include `clinit` (the class static initializer) and any static initialization blocks.
   Before a clinit node exists in the AST, summarize the corresponding static field initializers.
 - Track initialization progress: a clinit assigning its own fields is normal execution,
   not automatically a cycle. Distinguish completed fields from pending prerequisites.
 - Include indirect dependencies through functions, constructors, and instance initializers.
 - Compute reusable call summaries; propagate dependencies to a fixed point for recursive calls.
-- Detect self-cycles and multi-node cycles using DFS or strongly connected components.
 - Reject cyclic static initialization requirements, including mixed cycles such as
   `static field initializer -> constructor -> the same static field`.
 - Check constructor initialization prerequisites and reads before instance fields are ready.
@@ -88,13 +96,13 @@ These rules must be settled before accepting potentially cyclic initialization.
 
 ### Planned cycle tests
 
-These are test requirements for DependencyCheck, not implemented tests yet. Arrows
-below represent actual prerequisites, not merely calls or membership in a class.
+Arrows represent required initialization dependencies.
 
 | Case | Expected result |
 | --- | --- |
-| Static field reads its own value before initialization | Reject |
-| `A.x -> B.y -> A.x` | Reject and report both accesses |
+| Static field reads its own value before initialization | Reject during static field checking |
+| `A.x -> B.y -> A.x` through direct static reads with declared types | Reject during static field checking and report both accesses |
+| Instance field initializers require each other's values | Reject during instance field checking |
 | `A.clinit -> B.clinit -> A.clinit`, requiring unfinished initialization | Reject |
 | Static initializer calls a function that reads the same pending field | Reject |
 | `A.x -> constructor B -> A.x` | Reject |
@@ -103,19 +111,51 @@ below represent actual prerequisites, not merely calls or membership in a class.
 | clinit assigns its own fields and reads fields already initialized | Accept; no artificial ownership cycle |
 | Ordinary recursion with no initialization prerequisite cycle | Do not report an initialization cycle |
 
+## 3. BodyCheck
 
-Keep cycle detection after BodyCheck: declaration signatures alone cannot reveal
-field reads or the targets of overloaded calls in initialization code.
+Check each constructor and function body with its own lexical scopes, expected
+return type, loop depth and receiver context. When supported, check each
+`static {}` block in static scope and each `init {}` block in instance scope.
+Use `StatementCheck` for statements and control flow. Delegate expressions to
+`ExpressionCheck` with the current scope and receiver context.
 
-## 4. StructLayout (final pass)
+- Register function and constructor parameters in declaration order before entering
+  the body. Register them even when the declaration has no body.
+- Process local declarations in source order and maintain block scopes. Use the
+  same scope insertion rules and duplicate-variable diagnostic for parameters
+  and locals. This also catches a local redeclaring a parameter in the same scope.
+- Verify that variable references resolve to declarations allowed at their use sites.
+- Infer omitted local types from initializers; diagnose cases without enough information.
+- Check each return value against the callable's return rules.
+- Propagate fallthrough, return, break, and continue outcomes through blocks and branches.
+- Reject invalid break/continue and non-void functions that may fall through.
+- Detect unreachable statements from the same flow results.
+- Visit all components of unexpanded for loops and multi-variable declarations if present.
+- Allow runtime sizes for local blobs such as `val buffer: blob[n]` where
+  `n` is an integer parameter. Keep the expression for allocation at runtime.
+- Reuse any call targets and dependency summaries already computed during FieldCheck.
 
-Start a new traversal after BodyCheck and DependencyCheck succeed. All variable
-references and expression types must already be validated. Compute struct memSize
-here, not during declaration checking or initialization-cycle analysis.
+## 4. StructLayout
 
-Process struct layouts in prerequisite order; cache completed layouts. Layout-cycle
-guards prevent infinite recursion during size calculation and are distinct from
-static-initialization and constructor-cycle checks in pass 3.
+### Fold field blob sizes
+
+Every `blob` field in a struct or class must have a fixed byte count known at
+compile time. This applies to both static and instance fields. Visit field
+declarations only. Local blobs in executable bodies may be dynamically allocated.
+Use an array for a field whose length must be chosen at runtime.
+
+For example, given these fields in the same struct,
+
+```x
+val a = 10
+val size: blob[a * 10]
+```
+
+follow the resolved reference to `a`, evaluate its constant initializer and fold
+`a * 10` to `100`. Replace the size expression in the field's `BlobType` with
+an integer literal and set its `memSize` to 100. The resulting field is
+`val size: blob[100]`. Preserve the original source location for diagnostics.
+An immutable field initialized from a runtime value cannot supply a constant size.
 
 Do not report an undefined variable again as a non-constant field size.
 
@@ -135,20 +175,22 @@ Do not report an undefined variable again as a non-constant field size.
   layout calculations after an error instead of emitting cascaded size errors.
 - Validate the resulting size's integer type, supported range, and arithmetic overflow.
   Decide explicitly whether zero-size blobs are allowed.
-- Compute instance-field offsets, alignment, and total struct size only after prerequisites
-  are known. Static fields have separate storage and do not contribute to instance size.
-- Keep unresolved sizes as `-1` until computation succeeds; `Type.equals` still ignores size.
+- Write back only successfully evaluated sizes. Leave invalid expressions intact.
 
-Outputs: evaluated blob sizes, instance-field offsets, alignment, and total struct memSize.
-Resolve deferred sizeof results from completed layouts. Do not rerun initialization-cycle checking.
+### Compute layout
+
+StructLayout uses the folded sizes to compute instance-field offsets, alignment
+and total instance size. Static fields have separate storage. Resolve any layout
+prerequisites for `sizeof` on demand and cache completed layouts.
 
 ### Planned layout tests
 
 | Case | Expected result |
 | --- | --- |
-| Blob field size is a literal or constant arithmetic expression | Evaluate and include it in layout |
-| Blob field size reads a defined runtime variable | Report FIELD_SIZE_NOT_CONSTANT on the size expression |
-| Blob field size references an undefined variable | Report during BodyCheck; skip dependent size evaluation |
+| Field `blob[a * 10]` with `val a = 10` | Rewrite to `blob[100]` and record 100 bytes |
+| Static or instance blob field size reads a runtime value | Report FIELD_SIZE_NOT_CONSTANT on the size expression |
+| Local `blob[n]` with integer parameter `n` | Keep the runtime size expression and allow dynamic allocation |
+| Blob field size references an undefined variable | Report during FieldCheck and skip dependent size evaluation |
 | Blob size requires sizeof its own incomplete struct | Report a layout dependency cycle |
 | Two structs contain each other by value | Report a layout dependency cycle |
 | A struct holds a pointer to itself | Allow; no recursive by-value layout requirement |
