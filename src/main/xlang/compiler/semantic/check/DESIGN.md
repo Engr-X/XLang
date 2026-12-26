@@ -6,7 +6,7 @@ Status: planned. Run after namespace imports, type binding, and selective import
 
 | Pass | Traversal | Output |
 | --- | --- | --- |
-| 1. MemberCheck | Field, function, and constructor declarations | Duplicate member and invalid modifier diagnostics |
+| 1. MemberCheck | Field, function, and constructor declarations | Duplicate field names and invalid modifiers |
 | 2. BodyCheck | Parameters, field initializers, function and constructor bodies, and clinit bodies when present | Expression types, resolved member references, control flow |
 | 3. DependencyCheck | Bound initialization and call dependencies | Initialization and constructor cycle diagnostics |
 | 4. StructLayout | Struct fields, resolved size expressions, and layout prerequisites | Constant field sizes, offsets, alignment, and struct memSize |
@@ -16,24 +16,15 @@ pass's inputs. Dependency analysis may then iterate its graphs without rewalking
 
 ## 1. MemberCheck
 
-Limit this pass to duplicate members and modifier legality. Check which modifiers
-and combinations are allowed on fields, functions, constructors, and parameters.
-Use bound parameter types to compare signatures. Leave initializers and bodies
-to BodyCheck.
+Check for duplicate field names and validate modifiers and their combinations
+on fields, functions, constructors, and parameters. Defer duplicate function and
+constructor signatures to the unified duplicate declaration check.
+Leave initializers and bodies to BodyCheck.
 
 ### Fields
 
 - Reject duplicate field names within a type, regardless of field type.
 - Report all declaration locations for each duplicate name.
-
-### Functions and constructors
-
-- Use the name and ordered parameter types as the signature key.
-- Constructors use `__init__`. Prepend the declaring type for constructors and instance functions.
-- Return types and parameter names do not distinguish overloads.
-- Use `Type.equals`; do not compare `memSize` or require layout to be known.
-- Reject duplicate signatures and report every conflicting declaration.
-- Share one signature set between functions and constructors of the same type.
 
 ## 2. BodyCheck
 
