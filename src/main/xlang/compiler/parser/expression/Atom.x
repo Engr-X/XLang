@@ -75,6 +75,14 @@ struct Atom
     // Identifies an identifier atom.
     private static val IDENTIFIER_KIND: int = 8
 
+    /**
+     * Identifies an atom representing a resolved class reference.
+     *
+     * The atom's content stores a pointer to a ClassRef instance
+     * encoded as a long value.
+     */
+    private static val CLASS_REF_KIND: int = 9
+
 
     /**
      * Creates an atom representing a null literal.
@@ -351,6 +359,23 @@ struct Atom
         return new Atom(IDENTIFIER_KIND, text as long, tokens)
     }
 
+    /**
+    * Creates an atom representing a resolved class reference.
+    *
+    * The supplied ClassRef pointer is encoded as a long and stored
+    * in the atom's content field. The associated token collection
+    * is initialized as empty.
+    *
+    * @param clazz             a pointer to the resolved class reference.
+    * @return                  a newly allocated atom representing
+    *                          the resolved class.
+    *
+    * @note                    The supplied ClassRef is stored directly
+    *                          without being copied or cloned.
+    */
+    static fun fromResolvedClass(clazz: pointer<ClassRef>) -> pointer<Atom> =
+        new Atom(CLASS_REF_KIND, clazz as long, new ArrayList(sizeof(Token)))
+
 
     // The kind identifier describing this atomic expression.
     private val kind: int
@@ -485,6 +510,15 @@ struct Atom
 
 
     /**
+     * Checks whether this atom represents a resolved class reference.
+     *
+     * @return                  true if this atom is of CLASS_REF_KIND;
+     *                          false otherwise.
+     */
+    fun isResolvedClass() -> bool = this.kind == CLASS_REF_KIND
+
+
+    /**
      * Retrieves the value represented by a null immediate atom.
      *
      * @return                  always null.
@@ -609,6 +643,22 @@ struct Atom
      *                          this atom represents an identifier.
      */
     fun getIdentifier() -> pointer<char> = this.content as pointer<char>
+
+
+    /**
+     * Retrieves the resolved class reference stored in this atom.
+     *
+     * The underlying content is interpreted as a pointer to ClassRef.
+     *
+     * @return                  a pointer to the stored class reference.
+     *
+     * @note                    The class reference is returned directly
+     *                          without being copied or cloned.
+     *                          The caller is responsible for ensuring that
+     *                          this atom represents a resolved class.
+     */
+    fun getClassRef() -> pointer<ClassRef> = this.content as pointer<ClassRef>
+
 
     /**
      * Assigns an inferred type to this atom.
