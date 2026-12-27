@@ -29,7 +29,6 @@ import xlang.compiler.CompileConfig
 import xlang.lexer.Token
 import xlang.parser.ParserUtil
 import xlang.util.ArrayList
-import xlang.util.string.String
 import xlang.util.string.StringBuilder
 
 
@@ -299,29 +298,8 @@ struct Type
      *
      * @return                  conversion function name, or null when absent
      */
-    static fun normalTypeFunction(host: pointer<*>) -> pointer<char>
-    {
-        val type: pointer<NormalType> = host as pointer<NormalType>
-        val typeName: pointer<char> = type.toString().getText()
-
-        return if String.streq(typeName, "xlang.primary.bool"):
-            "toBool"
-        elif String.streq(typeName, "xlang.primary.char"):
-            "toChar"
-        elif String.streq(typeName, "xlang.primary.byte"):
-            "toByte"
-        elif String.streq(typeName, "xlang.primary.short"):
-            "toShort"
-        elif String.streq(typeName, "xlang.primary.int"):
-            "toInt"
-        elif String.streq(typeName, "xlang.primary.long"):
-            "toLong"
-        elif String.streq(typeName, "xlang.primary.float"):
-            "toFloat"
-        elif String.streq(typeName, "xlang.primary.double"):
-            "toDouble"
-        else: null
-    }
+    static fun normalTypeFunction(host: pointer<*>) -> pointer<char> =
+        NormalType.normalTypeFunction(host)
 
     
     /**
@@ -445,27 +423,8 @@ struct Type
         else: null
 
 
-    /**
-     * Retrieves the name of the underlying resolved normal type.
-     *
-     * If the underlying type is null, is not a normal type, or has
-     * not yet been resolved, this method returns null.
-     *
-     * @return                  a pointer to the resolved normal type name,
-     *                          or null if the name is unavailable.
-     */
-    private fun getResolvedNormalName() -> pointer<char>
-    {
-        if this.host == null || this.kind != NORMAL_KIND:
-            return null
-
-        val type: pointer<NormalType> = this.host as pointer<NormalType>
-
-        if !type.isResolved():
-            return null
-
-        return type.toString().getText()
-    }
+    private fun getNormalType() -> pointer<NormalType> =
+        if this.isNormalType(): this.host as pointer<NormalType> else: null
 
 
     /**
@@ -474,7 +433,11 @@ struct Type
      * @return                  true if this type is xlang.primary.void;
      *                          false otherwise.
      */
-    fun isVoid() -> bool = String.streq(this.getResolvedNormalName(), "xlang.primary.void")
+    fun isVoid() -> bool
+    {
+        val type: pointer<NormalType> = this.getNormalType()
+        return type != null && type.isVoid()
+    }
 
 
     /**
@@ -483,7 +446,11 @@ struct Type
      * @return                  true if this type is xlang.primary.bool;
      *                          false otherwise.
      */
-    fun isBool() -> bool = String.streq(this.getResolvedNormalName(), "xlang.primary.bool")
+    fun isBool() -> bool
+    {
+        val type: pointer<NormalType> = this.getNormalType()
+        return type != null && type.isBool()
+    }
 
 
     /**
@@ -492,7 +459,11 @@ struct Type
      * @return                  true if this type is xlang.primary.char;
      *                          false otherwise.
      */
-    fun isChar() -> bool = String.streq(this.getResolvedNormalName(), "xlang.primary.char")
+    fun isChar() -> bool
+    {
+        val type: pointer<NormalType> = this.getNormalType()
+        return type != null && type.isChar()
+    }
 
 
     /**
@@ -501,7 +472,11 @@ struct Type
      * @return                  true if this type is xlang.primary.byte;
      *                          false otherwise.
      */
-    fun isByte() -> bool = String.streq(this.getResolvedNormalName(), "xlang.primary.byte")
+    fun isByte() -> bool
+    {
+        val type: pointer<NormalType> = this.getNormalType()
+        return type != null && type.isByte()
+    }
 
 
     /**
@@ -510,7 +485,11 @@ struct Type
      * @return                  true if this type is xlang.primary.short;
      *                          false otherwise.
      */
-    fun isShort() -> bool = String.streq(this.getResolvedNormalName(), "xlang.primary.short")
+    fun isShort() -> bool
+    {
+        val type: pointer<NormalType> = this.getNormalType()
+        return type != null && type.isShort()
+    }
 
 
     /**
@@ -519,7 +498,11 @@ struct Type
      * @return                  true if this type is xlang.primary.int;
      *                          false otherwise.
      */
-    fun isInt() -> bool = String.streq(this.getResolvedNormalName(), "xlang.primary.int")
+    fun isInt() -> bool
+    {
+        val type: pointer<NormalType> = this.getNormalType()
+        return type != null && type.isInt()
+    }
 
 
     /**
@@ -528,7 +511,11 @@ struct Type
      * @return                  true if this type is xlang.primary.long;
      *                          false otherwise.
      */
-    fun isLong() -> bool = String.streq(this.getResolvedNormalName(), "xlang.primary.long")
+    fun isLong() -> bool
+    {
+        val type: pointer<NormalType> = this.getNormalType()
+        return type != null && type.isLong()
+    }
 
 
     /**
@@ -538,7 +525,11 @@ struct Type
      * @return                  true if this type is xlang.primary.float;
      *                          false otherwise.
      */
-    fun isFloat() -> bool = String.streq(this.getResolvedNormalName(), "xlang.primary.float")
+    fun isFloat() -> bool
+    {
+        val type: pointer<NormalType> = this.getNormalType()
+        return type != null && type.isFloat()
+    }
 
 
     /**
@@ -548,7 +539,11 @@ struct Type
      * @return                  true if this type is xlang.primary.double;
      *                          false otherwise.
      */
-    fun isDouble() -> bool = String.streq(this.getResolvedNormalName(), "xlang.primary.double")
+    fun isDouble() -> bool
+    {
+        val type: pointer<NormalType> = this.getNormalType()
+        return type != null && type.isDouble()
+    }
 
 
     /**
@@ -560,8 +555,24 @@ struct Type
      * @return                  true if the resolved normal type name begins
      *                          with xlang.primary.pointer; false otherwise.
      */
-    fun isPointer() -> bool =
-        String.strstr(this.getResolvedNormalName(), "xlang.primary.pointer", false) == 0
+    fun isPointer() -> bool
+    {
+        val type: pointer<NormalType> = this.getNormalType()
+        return type != null && type.isPointer()
+    }
+
+
+    /**
+     * Checks whether the full type name matches a built-in primary type.
+     *
+     * @return                  true for an exact match. Use {@code isPointer()}
+     *                          to recognize pointers with type arguments.
+     */
+    fun isPrimary() -> bool
+    {
+        val type: pointer<NormalType> = this.getNormalType()
+        return type != null && type.isPrimary()
+    }
 
 
     /**
@@ -607,37 +618,6 @@ struct Type
         val normalType: pointer<NormalType> = this.host as pointer<NormalType>
 
         return normalType.getMemSize()
-    }
-
-
-    /**
-     * Returns whether this Type is one of the built-in primary normal types.
-     *
-     * This check only applies to NormalType hosts. FunctionType hosts and null
-     * hosts return false. The package name is intentionally ignored so a type
-     * can still be treated as primary when only its built-in type name is
-     * available during parsing or early semantic analysis.
-     *
-     * @return                  true for built-in primitive and pointer names
-     */
-    fun isPrimary() -> bool
-    {
-        if this.host == null || this.kind != NORMAL_KIND:
-            return false
-
-        val type: pointer<NormalType> = this.host as pointer<NormalType>
-        val typeName: pointer<char> = type.toString().getText()
-
-        return String.streq(typeName, "xlang.primary.void") ||
-            String.streq(typeName, "xlang.primary.bool") ||
-            String.streq(typeName, "xlang.primary.char") ||
-            String.streq(typeName, "xlang.primary.byte") ||
-            String.streq(typeName, "xlang.primary.short") ||
-            String.streq(typeName, "xlang.primary.int") ||
-            String.streq(typeName, "xlang.primary.long") ||
-            String.streq(typeName, "xlang.primary.float") ||
-            String.streq(typeName, "xlang.primary.double") ||
-            String.streq(typeName, "xlang.primary.pointer")
     }
 
 

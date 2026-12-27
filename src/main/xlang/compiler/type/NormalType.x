@@ -194,6 +194,205 @@ struct NormalType
 
 
     /**
+     * Creates a resolved normal type using the specified package name,
+     * type name, and memory size.
+     *
+     * The package name is expected to be represented as a dot-separated
+     * string, such as {@code "xlang.lang.core"}. It is split into individual
+     * package components before the {@link NormalType} instance is created.
+     *
+     * A type created by this method is considered resolved because its
+     * package information is already known.
+     *
+     * @param packageName       the dot-separated package name of the type
+     * @param typeName          the name of the type
+     * @param memSize           the memory size associated with the type
+     *
+     * @return                  a newly created resolved {@link NormalType}
+     */
+    static fun resolved(
+        packagePath: pointer<char>,
+        classPath: pointer<char>,
+        memSize: int
+    ) -> pointer<NormalType> = new NormalType(
+            null,
+            String.split(packagePath, PACKAGE_SPLITER),
+            String.split(classPath, NAME_SPLITER),
+            true,
+            memSize
+        )
+
+
+    /**
+     * Creates a resolved normal type using the specified package path,
+     * class path, and memory size.
+     *
+     * The package and class paths are provided as ordered collections
+     * of name components, so no additional string splitting is required.
+     *
+     * The type is marked as resolved during construction.
+     *
+     * @param packagePath       the package name components of the type.
+     * @param classPath         the class path components, including the
+     *                          enclosing classes and the type name.
+     * @param memSize           the runtime memory size in bytes.
+     *
+     * @return                  a newly created resolved {@link NormalType}.
+     *
+     * @note                    The supplied path collections are stored
+     *                          directly without being copied or cloned.
+     */
+    static fun resolved(
+        packagePath: pointer<ArrayList>,
+        classPath: pointer<ArrayList>,
+        memSize: int
+    ) -> pointer<NormalType> =
+        new NormalType(null, packagePath, classPath, true, memSize)
+
+
+    /**
+     * Creates a new {@code NormalType} from a raw qualified name.
+     *
+     * <p>The supplied name is preserved in its unresolved form and is not
+     * immediately separated into package and type components. Name resolution
+     * is expected to be performed at a later stage.</p>
+     *
+     * @param qname             the raw qualified name of the type
+     *
+     * @return                  a newly created unresolved {@code NormalType}
+     */
+    static fun unresolved(qname: pointer<ArrayList>) -> pointer<NormalType> =
+        new NormalType(qname, null, null, false, -1)
+
+
+    /**
+    * Creates an unresolved normal type with the specified type name.
+    *
+    * The package information is left unresolved, and the memory size is
+    * initialized to {@code 0}. This is a convenience overload of
+    * {@link unresolved(pointer<char>, int)}.
+    *
+    * @param typeName           the name of the unresolved type
+    *
+    * @return                   a newly created unresolved {@link NormalType} with a memory size of {@code 0}
+    */
+    static fun unresolved(typeName: pointer<char>) -> pointer<NormalType> =
+        NormalType.unresolved(new QualifiedName(typeName).toPackageDecl().getQualifiedName())
+
+
+    // Defines the package name containing all built-in primary types.
+    private static val PRIMARY_PACKAGE: pointer<char> = "xlang.primary"
+
+    // Defines the name of the built-in void type.
+    private static val VOID_TYPE_NAME: pointer<char> = "void"
+
+    // Defines the name of the built-in boolean type.
+    private static val BOOL_TYPE_NAME: pointer<char> = "bool"
+
+    // Defines the name of the built-in character type.
+    private static val CHAR_TYPE_NAME: pointer<char> = "char"
+
+    // Defines the name of the built-in byte type.
+    private static val BYTE_TYPE_NAME: pointer<char> = "byte"
+
+    // Defines the name of the built-in short integer type.
+    private static val SHORT_TYPE_NAME: pointer<char> = "short"
+
+    // Defines the name of the built-in integer type.
+    private static val INT_TYPE_NAME: pointer<char> = "int"
+
+    // Defines the name of the built-in long integer type.
+    private static val LONG_TYPE_NAME: pointer<char> = "long"
+
+    // Defines the name of the built-in single-precision floating-point type.
+    private static val FLOAT_TYPE_NAME: pointer<char> = "float"
+
+    // Defines the name of the built-in double-precision floating-point type.
+    private static val DOUBLE_TYPE_NAME: pointer<char> = "double"
+
+    // Defines the name of the built-in pointer type.
+    private static val POINTER_TYPE_NAME: pointer<char> = "pointer"
+
+    // Defines the fully qualified name of the built-in void type.
+    static val VOID_FULL_NAME: pointer<char> =
+        new StringBuilder(PRIMARY_PACKAGE).append(".").append(VOID_TYPE_NAME).getText()
+
+    // Defines the fully qualified name of the built-in boolean type.
+    static val BOOL_FULL_NAME: pointer<char> =
+        new StringBuilder(PRIMARY_PACKAGE).append(".").append(BOOL_TYPE_NAME).getText()
+
+    // Defines the fully qualified name of the built-in character type.
+    static val CHAR_FULL_NAME: pointer<char> =
+        new StringBuilder(PRIMARY_PACKAGE).append(".").append(CHAR_TYPE_NAME).getText()
+
+    // Defines the fully qualified name of the built-in byte type.
+    static val BYTE_FULL_NAME: pointer<char> =
+        new StringBuilder(PRIMARY_PACKAGE).append(".").append(BYTE_TYPE_NAME).getText()
+
+    // Defines the fully qualified name of the built-in short integer type.
+    static val SHORT_FULL_NAME: pointer<char> =
+        new StringBuilder(PRIMARY_PACKAGE).append(".").append(SHORT_TYPE_NAME).getText()
+
+    // Defines the fully qualified name of the built-in integer type.
+    static val INT_FULL_NAME: pointer<char> =
+        new StringBuilder(PRIMARY_PACKAGE).append(".").append(INT_TYPE_NAME).getText()
+
+    // Defines the fully qualified name of the built-in long integer type.
+    static val LONG_FULL_NAME: pointer<char> =
+        new StringBuilder(PRIMARY_PACKAGE).append(".").append(LONG_TYPE_NAME).getText()
+
+    // Defines the fully qualified name of the built-in float type.
+    static val FLOAT_FULL_NAME: pointer<char> =
+        new StringBuilder(PRIMARY_PACKAGE).append(".").append(FLOAT_TYPE_NAME).getText()
+
+    // Defines the fully qualified name of the built-in double type.
+    static val DOUBLE_FULL_NAME: pointer<char> =
+        new StringBuilder(PRIMARY_PACKAGE).append(".").append(DOUBLE_TYPE_NAME).getText()
+
+    // Defines the fully qualified base name of the built-in pointer type.
+    static val POINTER_FULL_NAME: pointer<char> =
+        new StringBuilder(PRIMARY_PACKAGE).append(".").append(POINTER_TYPE_NAME).getText()
+
+
+    /**
+     * Maps a NormalType host to its built-in conversion function name.
+     *
+     * The caller must only pass a host that is known to be a NormalType. This
+     * helper checks the package name and simple type name, then returns the
+     * matching conversion helper used by cast/desugar code, such as `toByte`
+     * for `xlang.primary.byte`. Pointer, blob, void and non-primary names
+     * intentionally have no conversion helper here and return null.
+     *
+     * @param host              NormalType host stored inside a Type wrapper
+     *
+     * @return                  conversion function name, or null when absent
+     */
+    static fun normalTypeFunction(host: pointer<*>) -> pointer<char>
+    {
+        val type: pointer<NormalType> = host as pointer<NormalType>
+        val typeName: pointer<char> = type.toString().getText()
+
+        return if String.streq(typeName, BOOL_FULL_NAME):
+                "toBool"
+            elif String.streq(typeName, CHAR_FULL_NAME):
+                "toChar"
+            elif String.streq(typeName, BYTE_FULL_NAME):
+                "toByte"
+            elif String.streq(typeName, SHORT_FULL_NAME):
+                "toShort"
+            elif String.streq(typeName, INT_FULL_NAME):
+                "toInt"
+            elif String.streq(typeName, LONG_FULL_NAME):
+                "toLong"
+            elif String.streq(typeName, FLOAT_FULL_NAME):
+                "toFloat"
+            elif String.streq(typeName, DOUBLE_FULL_NAME):
+                "toDouble"
+            else: null
+    }
+
+
+    /**
      * Restores a resolved normal type from its mangled representation.
      *
      * Package components are separated by '.', enclosing classes by '$', and
@@ -284,7 +483,7 @@ struct NormalType
         }
 
         val result: pointer<NormalType> = if isPointer:
-                NormalType.resolved("xlang.primary", "pointer", 8)
+                NormalType.resolved(PRIMARY_PACKAGE, POINTER_TYPE_NAME, 8)
             else:
                 NormalType.resolved(packagePath, classPath, -1)
 
@@ -323,93 +522,6 @@ struct NormalType
 
 
     /**
-     * Creates a resolved normal type using the specified package name,
-     * type name, and memory size.
-     *
-     * The package name is expected to be represented as a dot-separated
-     * string, such as {@code "xlang.lang.core"}. It is split into individual
-     * package components before the {@link NormalType} instance is created.
-     *
-     * A type created by this method is considered resolved because its
-     * package information is already known.
-     *
-     * @param packageName       the dot-separated package name of the type
-     * @param typeName          the name of the type
-     * @param memSize           the memory size associated with the type
-     *
-     * @return                  a newly created resolved {@link NormalType}
-     */
-    static fun resolved(
-        packagePath: pointer<char>,
-        classPath: pointer<char>,
-        memSize: int
-    ) -> pointer<NormalType> = new NormalType(
-            null,
-            String.split(packagePath, PACKAGE_SPLITER),
-            String.split(classPath, NAME_SPLITER),
-            true,
-            memSize
-        )
-
-
-    /**
-     * Creates a resolved normal type using the specified package path,
-     * class path, and memory size.
-     *
-     * The package and class paths are provided as ordered collections
-     * of name components, so no additional string splitting is required.
-     *
-     * The type is marked as resolved during construction.
-     *
-     * @param packagePath       the package name components of the type.
-     * @param classPath         the class path components, including the
-     *                          enclosing classes and the type name.
-     * @param memSize           the runtime memory size in bytes.
-     *
-     * @return                  a newly created resolved {@link NormalType}.
-     *
-     * @note                    The supplied path collections are stored
-     *                          directly without being copied or cloned.
-     */
-    static fun resolved(
-        packagePath: pointer<ArrayList>,
-        classPath: pointer<ArrayList>,
-        memSize: int
-    ) -> pointer<NormalType> =
-        new NormalType(null, packagePath, classPath, true, memSize)
-
-
-    /**
-     * Creates a new {@code NormalType} from a raw qualified name.
-     *
-     * <p>The supplied name is preserved in its unresolved form and is not
-     * immediately separated into package and type components. Name resolution
-     * is expected to be performed at a later stage.</p>
-     *
-     * @param qname             the raw qualified name of the type
-     *
-     * @return                  a newly created unresolved {@code NormalType}
-     */
-    static fun unresolved(qname: pointer<ArrayList>) -> pointer<NormalType> =
-        new NormalType(qname, null, null, false, -1)
-
-
-    /**
-    * Creates an unresolved normal type with the specified type name.
-    *
-    * The package information is left unresolved, and the memory size is
-    * initialized to {@code 0}. This is a convenience overload of
-    * {@link unresolved(pointer<char>, int)}.
-    *
-    * @param typeName           the name of the unresolved type
-    *
-    * @return                   a newly created unresolved {@link NormalType} with a memory size of {@code 0}
-    */
-    static fun unresolved(typeName: pointer<char>) -> pointer<NormalType> =
-        NormalType.unresolved(new QualifiedName(typeName).toPackageDecl().getQualifiedName())
-
-
-    /**
      * Creates the built-in void type descriptor.
      *
      * The void type represents the absence of a value and cannot store any data.
@@ -419,7 +531,7 @@ struct NormalType
      * The void type is used for functions that do not return a value and for
      * operations where no value is produced.
      */
-    static fun voidType() -> pointer<NormalType> = NormalType.resolved("xlang.primary", "void", 0)
+    static fun voidType() -> pointer<NormalType> = NormalType.resolved(PRIMARY_PACKAGE, VOID_TYPE_NAME, 0)
 
 
     /**
@@ -430,7 +542,7 @@ struct NormalType
      * Boolean values are represented as a single byte value. A value of zero
      * represents false, while any non-zero value represents true.
      */
-    static fun boolType() -> pointer<NormalType> = NormalType.resolved("xlang.primary", "bool", 1)
+    static fun boolType() -> pointer<NormalType> = NormalType.resolved(PRIMARY_PACKAGE, BOOL_TYPE_NAME, 1)
 
 
     /**
@@ -440,7 +552,7 @@ struct NormalType
      *
      * The char type represents an 32-bit signed character value.
      */
-    static fun charType() -> pointer<NormalType> = NormalType.resolved("xlang.primary", "char", 8)
+    static fun charType() -> pointer<NormalType> = NormalType.resolved(PRIMARY_PACKAGE, CHAR_TYPE_NAME, 8)
 
 
     /**
@@ -450,7 +562,7 @@ struct NormalType
      *
      * The byte type represents an 8-bit signed integer value.
      */
-    static fun byteType() -> pointer<NormalType> = NormalType.resolved("xlang.primary", "byte", 1)
+    static fun byteType() -> pointer<NormalType> = NormalType.resolved(PRIMARY_PACKAGE, BYTE_TYPE_NAME, 1)
 
 
     /**
@@ -460,7 +572,7 @@ struct NormalType
      *
      * The short type represents a 16-bit signed integer value.
      */
-    static fun shortType() -> pointer<NormalType> = NormalType.resolved("xlang.primary", "short", 2)
+    static fun shortType() -> pointer<NormalType> = NormalType.resolved(PRIMARY_PACKAGE, SHORT_TYPE_NAME, 2)
 
 
     /**
@@ -470,7 +582,7 @@ struct NormalType
      *
      * The int type represents a 32-bit signed integer value.
      */
-    static fun intType() -> pointer<NormalType> = NormalType.resolved("xlang.primary", "int", 4)
+    static fun intType() -> pointer<NormalType> = NormalType.resolved(PRIMARY_PACKAGE, INT_TYPE_NAME, 4)
 
 
     /**
@@ -480,7 +592,7 @@ struct NormalType
      *
      * The long type represents a 64-bit signed integer value.
      */
-    static fun longType() -> pointer<NormalType> = NormalType.resolved("xlang.primary", "long", 8)
+    static fun longType() -> pointer<NormalType> = NormalType.resolved(PRIMARY_PACKAGE, LONG_TYPE_NAME, 8)
 
 
     /**
@@ -490,7 +602,7 @@ struct NormalType
      *
      * The float type follows the IEEE 754 single-precision floating-point format.
      */
-    static fun floatType() -> pointer<NormalType> = NormalType.resolved("xlang.primary", "float", 4)
+    static fun floatType() -> pointer<NormalType> = NormalType.resolved(PRIMARY_PACKAGE, FLOAT_TYPE_NAME, 4)
 
 
     /**
@@ -500,7 +612,7 @@ struct NormalType
      *
      * The double type follows the IEEE 754 double-precision floating-point format.
      */
-    static fun doubleType() -> pointer<NormalType> = NormalType.resolved("xlang.primary", "double", 8)
+    static fun doubleType() -> pointer<NormalType> = NormalType.resolved(PRIMARY_PACKAGE, DOUBLE_TYPE_NAME, 8)
 
 
     /**
@@ -512,7 +624,7 @@ struct NormalType
      * structures, functions, or other memory locations.
      */
     static fun pointerType() -> pointer<NormalType> =
-        NormalType.resolved("xlang.primary", "pointer", 8).addTypeArgument(Type.fromNormal(voidType()))
+        NormalType.resolved(PRIMARY_PACKAGE, POINTER_TYPE_NAME, 8).addTypeArgument(Type.fromNormal(voidType()))
 
 
     /* Returns the primitive string type used by the compiler bootstrap stage.
@@ -524,7 +636,7 @@ struct NormalType
      * is initialized.
      */
     static fun earlyStringType() -> pointer<NormalType> =
-        NormalType.resolved("xlang.primary", "pointer", 8).addTypeArgument(Type.fromNormal(charType()))
+        NormalType.resolved(PRIMARY_PACKAGE, POINTER_TYPE_NAME, 8).addTypeArgument(Type.fromNormal(charType()))
 
     /**
      * Indicates whether this type has been resolved.
@@ -669,6 +781,137 @@ struct NormalType
      *                       have been completed; {@code false} otherwise
      */
     fun isResolved() -> bool = this.isResolved
+
+
+    /**
+     * Retrieves the name of this resolved normal type.
+     *
+     * If this type has not yet been resolved, this method returns null.
+     *
+     * @return                  a pointer to the resolved type name,
+     *                          or null if this type is unresolved.
+     */
+    private fun getResolvedNormalName() -> pointer<char> =
+        if this.isResolved(): this.toString().getText() else: null
+
+
+    /**
+     * Checks whether this type represents the resolved built-in void type.
+     *
+     * @return                  true if this type is xlang.primary.void;
+     *                          false otherwise.
+     */
+    fun isVoid() -> bool = String.streq(this.getResolvedNormalName(), VOID_FULL_NAME)
+
+
+    /**
+     * Checks whether this type represents the resolved built-in boolean type.
+     *
+     * @return                  true if this type is xlang.primary.bool;
+     *                          false otherwise.
+     */
+    fun isBool() -> bool = String.streq(this.getResolvedNormalName(), BOOL_FULL_NAME)
+
+
+    /**
+     * Checks whether this type represents the resolved built-in character type.
+     *
+     * @return                  true if this type is xlang.primary.char;
+     *                          false otherwise.
+     */
+    fun isChar() -> bool = String.streq(this.getResolvedNormalName(), CHAR_FULL_NAME)
+
+
+    /**
+     * Checks whether this type represents the resolved built-in byte type.
+     *
+     * @return                  true if this type is xlang.primary.byte;
+     *                          false otherwise.
+     */
+    fun isByte() -> bool = String.streq(this.getResolvedNormalName(), BYTE_FULL_NAME)
+
+
+    /**
+     * Checks whether this type represents the resolved built-in short integer type.
+     *
+     * @return                  true if this type is xlang.primary.short;
+     *                          false otherwise.
+     */
+    fun isShort() -> bool = String.streq(this.getResolvedNormalName(), SHORT_FULL_NAME)
+
+
+    /**
+     * Checks whether this type represents the resolved built-in integer type.
+     *
+     * @return                  true if this type is xlang.primary.int;
+     *                          false otherwise.
+     */
+    fun isInt() -> bool = String.streq(this.getResolvedNormalName(), INT_FULL_NAME)
+
+
+    /**
+     * Checks whether this type represents the resolved built-in long integer type.
+     *
+     * @return                  true if this type is xlang.primary.long;
+     *                          false otherwise.
+     */
+    fun isLong() -> bool = String.streq(this.getResolvedNormalName(), LONG_FULL_NAME)
+
+
+    /**
+     * Checks whether this type represents the resolved built-in
+     * single-precision floating-point type.
+     *
+     * @return                  true if this type is xlang.primary.float;
+     *                          false otherwise.
+     */
+    fun isFloat() -> bool = String.streq(this.getResolvedNormalName(), FLOAT_FULL_NAME)
+
+
+    /**
+     * Checks whether this type represents the resolved built-in
+     * double-precision floating-point type.
+     *
+     * @return                  true if this type is xlang.primary.double;
+     *                          false otherwise.
+     */
+    fun isDouble() -> bool = String.streq(this.getResolvedNormalName(), DOUBLE_FULL_NAME)
+
+
+    /**
+     * Checks whether this type represents a resolved built-in pointer type.
+     *
+     * Unlike other built-in type checks, this method performs a prefix
+     * comparison to accommodate pointer types with type arguments.
+     *
+     * @return                  true if the resolved normal type name begins
+     *                          with xlang.primary.pointer; false otherwise.
+     */
+    fun isPointer() -> bool =
+        String.strstr(this.getResolvedNormalName(), POINTER_FULL_NAME, false) == 0
+
+
+    /**
+     * Checks whether the full type name matches a built-in primary type.
+     *
+     * @return                  true for an exact match. Use {@code isPointer()}
+     *                          to recognize pointers with type arguments.
+     */
+    fun isPrimary() -> bool
+    {
+        val typeName: pointer<char> = this.toString().getText()
+
+        return String.streq(typeName, VOID_FULL_NAME) ||
+            String.streq(typeName, BOOL_FULL_NAME) ||
+            String.streq(typeName, CHAR_FULL_NAME) ||
+            String.streq(typeName, BYTE_FULL_NAME) ||
+            String.streq(typeName, SHORT_FULL_NAME) ||
+            String.streq(typeName, INT_FULL_NAME) ||
+            String.streq(typeName, LONG_FULL_NAME) ||
+            String.streq(typeName, FLOAT_FULL_NAME) ||
+            String.streq(typeName, DOUBLE_FULL_NAME) ||
+            String.streq(typeName, POINTER_FULL_NAME)
+    }
 
 
     /**
@@ -1009,28 +1252,28 @@ struct NormalType
                 false))
         val qualifiedNameText: pointer<char> = qualifiedName.getText()
 
-        return if String.streq(qualifiedNameText, "xlang.primary.void"):
-            new StringBuilder(VOID_MANGLING)
-        elif String.streq(qualifiedNameText, "xlang.primary.bool"):
-            new StringBuilder(BOOL_MANGLING)
-        elif String.streq(qualifiedNameText, "xlang.primary.byte"):
-            new StringBuilder(BYTE_MANGLING)
-        elif String.streq(qualifiedNameText, "xlang.primary.short"):
-            new StringBuilder(SHORT_MANGLING)
-        elif String.streq(qualifiedNameText, "xlang.primary.char"):
-            new StringBuilder(CHAR_MANGLING)
-        elif String.streq(qualifiedNameText, "xlang.primary.int"):
-            new StringBuilder(INT_MANGLING)
-        elif String.streq(qualifiedNameText, "xlang.primary.long"):
-            new StringBuilder(LONG_MANGLING)
-        elif String.streq(qualifiedNameText, "xlang.primary.float"):
-            new StringBuilder(FLOAT_MANGLING)
-        elif String.streq(qualifiedNameText, "xlang.primary.double"):
-            new StringBuilder(DOUBLE_MANGLING)
-        elif String.streq(qualifiedNameText, "xlang.primary.pointer"):
-            this.pointerMangling()
-        else:
-            this.getClassMangling()
+        return if String.streq(qualifiedNameText, VOID_FULL_NAME):
+                new StringBuilder(VOID_MANGLING)
+            elif String.streq(qualifiedNameText, BOOL_FULL_NAME):
+                new StringBuilder(BOOL_MANGLING)
+            elif String.streq(qualifiedNameText, BYTE_FULL_NAME):
+                new StringBuilder(BYTE_MANGLING)
+            elif String.streq(qualifiedNameText, SHORT_FULL_NAME):
+                new StringBuilder(SHORT_MANGLING)
+            elif String.streq(qualifiedNameText, CHAR_FULL_NAME):
+                new StringBuilder(CHAR_MANGLING)
+            elif String.streq(qualifiedNameText, INT_FULL_NAME):
+                new StringBuilder(INT_MANGLING)
+            elif String.streq(qualifiedNameText, LONG_FULL_NAME):
+                new StringBuilder(LONG_MANGLING)
+            elif String.streq(qualifiedNameText, FLOAT_FULL_NAME):
+                new StringBuilder(FLOAT_MANGLING)
+            elif String.streq(qualifiedNameText, DOUBLE_FULL_NAME):
+                new StringBuilder(DOUBLE_MANGLING)
+            elif String.streq(qualifiedNameText, POINTER_FULL_NAME):
+                this.pointerMangling()
+            else:
+                this.getClassMangling()
     }
 
 

@@ -153,14 +153,18 @@ struct StringBuilder
      * String.NULL_CHAR.
      *
      * @param ch                character code to append
+     *
+     * @return                  this StringBuilder instance for method chaining
      */
-    fun append(ch: char)
+    fun append(ch: char) -> pointer<StringBuilder>
     {
         if this.length + 1 >= ((this.capacity as double) * LOAD_FACTOR) as int:
             this.resize(1)
         
         this.list[this.length++] = ch
         this.list[this.length] = String.NULL_CHAR
+
+        return this
     }
 
 
@@ -173,8 +177,10 @@ struct StringBuilder
      * The source pointer must point to a valid null-terminated string.
      *
      * @param str               pointer to the null-terminated string to append
+     *
+     * @return                  this StringBuilder instance for method chaining
      */
-    fun append(str: pointer<char>)
+    fun append(str: pointer<char>) -> pointer<StringBuilder>
     {
         val appendLength: int = String.strlen(str)
 
@@ -183,6 +189,7 @@ struct StringBuilder
 
         String.strcpy(this.list + this.length, str)
         this.length += appendLength
+        return this
     }
 
 
@@ -193,13 +200,15 @@ struct StringBuilder
      * object is not modified.
      *
      * @param sb                builder whose content should be appended
+     *
+     * @return                  this StringBuilder instance for method chaining
      */
-    fun append(sb: pointer<StringBuilder>)
+    fun append(sb: pointer<StringBuilder>) -> pointer<StringBuilder>
     {
         if sb == null:
-            return
+            return this
 
-        this.append(sb.list)
+        return this.append(sb.list)
     }
 
 
