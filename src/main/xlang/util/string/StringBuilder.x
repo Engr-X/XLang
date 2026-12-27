@@ -276,6 +276,19 @@ struct StringBuilder
     fun toString(dest: pointer<char>):
         String.strcpy(dest, this.list)
 
-
+    
+    /**
+     * Retrieves a pointer to the internal null-terminated character buffer.
+     *
+     * The current string content is returned directly without
+     * allocating a new buffer or copying any characters.
+     *
+     * @return                  a pointer to the internal character buffer.
+     *
+     * @note                    The returned buffer remains owned by this builder
+     *                          and must not be freed by the caller.
+     *                          Subsequent operations that reallocate the buffer
+     *                          may invalidate the returned pointer.
+     */
     fun getText() -> pointer<char> = this.list 
 }

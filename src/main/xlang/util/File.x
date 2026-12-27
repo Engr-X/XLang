@@ -100,6 +100,30 @@ struct File
 
 
     /**
+     * Returns the file name, including its extension, without copying the path.
+     *
+     * @param path              a null-terminated path using '/' or '\\' separators.
+     * @return                  a pointer into path after the last separator, or
+     *                          path itself if there is none. A trailing separator
+     *                          yields an empty string. A null path returns null.
+     */
+    static fun extractName(path: pointer<char>) -> pointer<char>
+    {
+        if path == null:
+            return null
+
+        var name: pointer<char> = path
+        for (var cursor: pointer<char> = path; cursor.deref != String.NULL_CHAR; cursor++):
+        {
+            if cursor.deref == '/' || cursor.deref == '\\':
+                name = cursor + 1
+        }
+
+        return name
+    }
+
+
+    /**
      * The duplicated path of the file.
      */
     private var path: pointer<char>

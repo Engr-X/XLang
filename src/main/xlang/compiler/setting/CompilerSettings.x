@@ -22,178 +22,57 @@
 
 package xlang.compiler.setting
 
-import xlang.compiler.parser.expression.Atom
 import xlang.compiler.parser.program.PreprocessSetting
-import xlang.util.ArrayList
-import xlang.util.IO
-import xlang.util.Memory
-import xlang.util.string.StringBuilder
+import xlang.util.StringBuilder
 
 
 /**
- * Stores global configuration for the current compiler invocation.
+ * Maintains compiler settings associated with a source file.
  *
- * CompilerSettings contains options that affect compiler-wide behavior,
- * including the number of worker threads and the selected target platform.
- * These values may be configured before parsing, semantic analysis, or code
- * generation begins and are then shared across compiler components.
- *
- * A single shared instance is created for the compiler process and can be
- * accessed through {@link #getInstance()}.
- *
- * Unless explicitly changed, the compiler uses one worker thread and targets
- * a 64-bit Windows system.
+ * These settings are initialized with default values and may
+ * be overridden by preprocessing settings declared in the source file.
  */
 struct CompilerSettings
 {
-    static val OUTER_CLASS_POSTFIX: pointer<char> = "X"
+    /**
+     * Defines the qualified setting name used to override
+     * the outer class name associated with a source file.
+     */
+    private static val OUTER_CLASS_KEY: pointer<char> = "file.outerClass"
+
+    // Defines the suffix appended to the default outer class name.
+    private static val OUTER_CLASS_POSTFIX: pointer<char> = "X"
+
+    // Stores the outer class name associated with the current source file.
+    private val outerClass: pointer<StringBuilder>
 
 
     /**
-     * Number of worker threads available to the compiler.
+     * Creates a compiler settings instance with the specified
+     * base outer class name.
      *
-     * A value of one causes compiler work to execute without additional
-     * parallel worker threads.
+     * The default outer class name is constructed by appending
+     * OUTER_CLASS_POSTFIX to the supplied name.
+     *
+     * @param outerClass        a pointer to the base outer class name.
      */
-    private var thread: int
-
-    /**
-     * Bit width of the selected target system.
-     *
-     * The value is expected to correspond to one of the constants defined by
-     * {@code SystemBits}.
-     */
-    private var systemBits: int
-
-    /**
-     * Operating-system family targeted by generated output.
-     *
-     * The value is expected to correspond to one of the constants defined by
-     * {@code OperatingSystem}.
-     */
-    private var operatingSystem: int
-
-    /**
-     * The name of the enclosing class for this class.
-     *
-     * <p>This is used for nested classes to identify their outer class,
-     * similarly to the enclosing class name stored in JVM class metadata.
-     *
-     * <p>The value is {@code null} if this class is not nested inside
-     * another class.
-     */
-    private var outerClass: pointer<char>
-
-
-    /**
-     * Creates compiler settings using the default configuration.
-     *
-     * The default target is a 64-bit Windows system and the compiler is
-     * configured to use a single worker thread.
-     */
-    constructor(filepath: pointer<char>)
+    constructor(outerClass: pointer<char>)
     {
-        this.thread = 1
-        this.systemBits = SystemBits.BITS_64
-        this.operatingSystem = OperatingSystem.WINDOWS
-
-        val outerClassName: pointer<StringBuilder> = IO.getFileName(filepath)
-        outerClassName.append(OUTER_CLASS_POSTFIX)
-
-        this.outerClass = Memory.allocMemory((outerClassName.length + 1) * sizeof(char)) as pointer<char>
-        outerClassName.toString(this.outerClass)
+        this.outerClass = new StringBuilder(outerClass)
+        this.outerClass.append(OUTER_CLASS_POSTFIX)
     }
-
-
-    /**
-     * Returns the shared compiler settings instance.
-     *
-     * All compiler components accessing this method receive the same settings
-     * object.
-     *
-     * @return the global CompilerSettings instance
-     */
-    static fun getInstance() -> pointer<CompilerSettings> = new CompilerSettings("TODO")
-
+    
 
     /**
-     * Returns the configured outer class name.
+     * Retrieves the outer class name associated with the current source file.
      *
-     * @return                  outer class name for the current source file
+     * @return                  a pointer to the string containing
+     *                          the outer class name.
+     *
+     * @note                    The underlying StringBuilder is returned
+     *                          directly without being copied or cloned.
      */
-    fun getOuterClass() -> pointer<char> = this.outerClass
-
-
-    /**
-     * Returns the configured number of worker threads.
-     *
-     * @return the number of worker threads available to the compiler
-     */
-    fun getThread() -> int = this.thread
-
-
-    /**
-     * Sets the number of worker threads available to the compiler.
-     *
-     * The method returns this instance so multiple compiler settings may be
-     * configured using chained calls.
-     *
-     * @param thread number of worker threads to use
-     * @return this CompilerSettings instance
-     */
-    fun setThread(thread: int) -> pointer<CompilerSettings>
-    {
-        this.thread = thread
-        return this
-    }
-
-
-    /**
-     * Returns the bit width of the selected target system.
-     *
-     * @return the target-system bit width
-     */
-    fun getSystemBits() -> int = this.systemBits
-
-
-    /**
-     * Sets the bit width of the target system.
-     *
-     * The supplied value should normally be one of the constants provided by
-     * {@code SystemBits}.
-     *
-     * @param systemBits bit width of the target system
-     * @return this CompilerSettings instance
-     */
-    fun setSystemBits(systemBits: int) -> pointer<CompilerSettings>
-    {
-        this.systemBits = systemBits
-        return this
-    }
-
-
-    /**
-     * Returns the operating-system family selected as the compilation target.
-     *
-     * @return the target operating-system family
-     */
-    fun getOperatingSystem() -> int = this.operatingSystem
-
-
-    /**
-     * Sets the operating-system family targeted by generated output.
-     *
-     * The supplied value should normally be one of the constants provided by
-     * {@code OperatingSystem}.
-     *
-     * @param operatingSystem target operating-system family
-     * @return this CompilerSettings instance
-     */
-    fun setOperatingSystem(operatingSystem: int) -> pointer<CompilerSettings>
-    {
-        this.operatingSystem = operatingSystem
-        return this
-    }
+    fun getOuterClassName() -> pointer<char> = this.outerClass.getText()
 
 
     /**
@@ -219,7 +98,7 @@ struct CompilerSettings
      * @param setting           a pointer to the preprocessing setting to apply
      * @return                  this {@code CompilerSettings} instance
      */
-    fun set(setting: pointer<PreprocessSetting>) -> pointer<CompilerSettings>
+    private fun register(setting: pointer<PreprocessSetting>) -> pointer<CompilerSettings>
     {
         if setting == null:
             return this
@@ -227,7 +106,7 @@ struct CompilerSettings
         val name: pointer<QualifiedName> = setting.getName()
         val nameString: pointer<StringBuilder> = name.toString()
 
-        if nameString.equals("file.outerClass"):
+        if nameString.equals(OUTER_CLASS_KEY):
         {
             val atom: pointer<Atom> = setting.getValue().get(0) as pointer<Atom>
             val token: pointer<Token> = atom.getAllTokens().get(0) as pointer<Token>
@@ -251,13 +130,13 @@ struct CompilerSettings
      *
      * @return                  this {@code CompilerSettings} instance
      */
-    fun setAll(settings: pointer<ArrayList>) -> pointer<CompilerSettings>
+    fun registerAll(settings: pointer<ArrayList>) -> pointer<CompilerSettings>
     {
         if settings == null:
             return this
 
         for (var i = 0; i < settings.length; i++):
-            this.set(settings.get(i) as pointer<PreprocessSetting>)
+            this.register(settings.get(i) as pointer<PreprocessSetting>)
 
         return this
     }

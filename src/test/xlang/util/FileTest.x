@@ -22,6 +22,10 @@ fun genTest() -> pointer<TestGroup>
         TestCase.TYPE,
         new TestCase("pathJoin", pathJoinTest),
         null))
+    result.addTestUnion(new TestUnion(
+        TestCase.TYPE,
+        new TestCase("extractName", extractNameTest),
+        null))
     return result
 }
 
@@ -65,6 +69,38 @@ private fun pathJoinTest() -> int
         File.pathJoin("root", "") as pointer<char>
 
     if !String.streq(emptyChild, "root"):
+        return 7
+
+    return 0
+}
+
+
+private fun extractNameTest() -> int
+{
+    val path: pointer<char> = "C:\\src\\main.x"
+    val name: pointer<char> = File.extractName(path)
+    if name != path + 7 || !String.streq(name, "main.x"):
+        return 1
+
+    if !String.streq(File.extractName("/home/user/archive.tar.gz"), "archive.tar.gz"):
+        return 2
+
+    if !String.streq(File.extractName("root\\src/main.x"), "main.x"):
+        return 3
+
+    val bare: pointer<char> = "README"
+    if File.extractName(bare) != bare:
+        return 4
+
+    val directory: pointer<char> = "src/"
+    if File.extractName(directory) != directory + 4:
+        return 5
+
+    val empty: pointer<char> = ""
+    if File.extractName(empty) != empty:
+        return 6
+
+    if File.extractName(null) != null:
         return 7
 
     return 0

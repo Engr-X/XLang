@@ -2,6 +2,8 @@
 package xlang.compiler.semantic.bind
 
 import xlang.Diagnostics
+import xlang.compiler.lexer.Tokenizer
+import xlang.compiler.parser.Parser
 import xlang.compiler.parser.expression.Expression
 import xlang.compiler.parser.program.Field
 import xlang.compiler.parser.program.Function
@@ -19,6 +21,8 @@ import xlang.compiler.semantic.structure.PackageTree
 import xlang.compiler.type.BlobType
 import xlang.compiler.type.NormalType
 import xlang.compiler.type.Type
+import xlang.lexer.TokenList
+import xlang.parser.ParserResult
 import xlang.test.TestCase
 import xlang.test.TestGroup
 import xlang.test.TestUnion
@@ -33,7 +37,7 @@ val TEST_GROUP: pointer<TestGroup> = genTest()
 fun genTest() -> pointer<TestGroup>
 {
     val result: pointer<TestGroup> = new TestGroup("xlang.compiler.semantic.bind.TypeBind")
-    val cases: blob[sizeof(pointer<TestCase>) * 9]
+    val cases: blob[sizeof(pointer<TestCase>) * 12]
     val tests: pointer<pointer<TestCase>> = cases as pointer<pointer<TestCase>>
     tests[0] = new TestCase("nullArguments", nullArgumentsTest)
     tests[1] = new TestCase("fieldAndInitializer", fieldAndInitializerTest)
@@ -44,8 +48,11 @@ fun genTest() -> pointer<TestGroup>
     tests[6] = new TestCase("programCacheIsolation", programCacheIsolationTest)
     tests[7] = new TestCase("blobSizeExpression", blobSizeExpressionTest)
     tests[8] = new TestCase("blobSizeError", blobSizeErrorTest)
+    tests[9] = new TestCase("pointerToInt", pointerToIntTest)
+    tests[10] = new TestCase("nestedPointerToInt", nestedPointerToIntTest)
+    tests[11] = new TestCase("pointerToDiagnostic", pointerToDiagnosticTest)
 
-    for (var i: int = 0; i < 9; i++):
+    for (var i: int = 0; i < 12; i++):
         result.addTestUnion(new TestUnion(TestCase.TYPE, tests[i], null))
 
     return result
@@ -270,6 +277,51 @@ private fun programCacheIsolationTest() -> int
 
     return 0
 }
+
+
+private fun checkPointerBinding(source: pointer<char>, expected: pointer<char>) -> int
+{
+    val diagnostics: pointer<Diagnostics> = new Diagnostics()
+    val tokens: pointer<TokenList> = Tokenizer.pureTokenize(source, diagnostics)
+    if tokens == null || diagnostics.hasError():
+        return 1
+
+    val parser: pointer<xlang.parser.Parser> = Parser.TYPE_PARSER
+    val result: pointer<ParserResult> = parser.parse(tokens, 0)
+    if result == null || result.hasError() || !result.isKind(parser.getId()) ||
+        result.getConsumed() != tokens.length() - 1:
+        return 2
+
+    val type: pointer<Type> = result.getValue() as pointer<Type>
+    if type == null || type.getKind() != Type.NORMAL_KIND:
+        return 3
+
+    // Only Diagnostic is declared. The built-in pointer needs no package tree entry.
+    val body: pointer<Struct> = new Struct("Diagnostic", null)
+    body.addMember(Member.fromField(new Field("value", type)))
+    val tree: pointer<PackageTree> = new PackageTree()
+    val program: pointer<NormalizedProgram> = registerProgram(makeProgram(body, "example"), tree)
+    TypeBind.bind(program, tree, diagnostics)
+
+    if diagnostics.hasError():
+        return 4
+
+    return if resolvedAs(type.getHost() as pointer<NormalType>, expected): 0 else: 5
+}
+
+
+private fun pointerToIntTest() -> int =
+    checkPointerBinding("pointer<int>", "xlang.primary.pointer<xlang.primary.int>")
+
+
+private fun nestedPointerToIntTest() -> int =
+    checkPointerBinding(
+        "pointer<pointer<int>>",
+        "xlang.primary.pointer<xlang.primary.pointer<xlang.primary.int>>")
+
+
+private fun pointerToDiagnosticTest() -> int =
+    checkPointerBinding("pointer<Diagnostic>", "xlang.primary.pointer<example.Diagnostic>")
 
 
 private fun blobSizeExpressionTest() -> int

@@ -25,7 +25,7 @@
 package xlang.compiler.type
 
 import xlang.Diagnostic
-import xlang.compiler.setting.CompilerSettings
+import xlang.compiler.setting.OperatingSystem
 import xlang.compiler.setting.SystemBits
 import xlang.lexer.Token
 import xlang.parser.ParserUtil
@@ -435,7 +435,7 @@ struct Type
             return 0
 
         if this.kind == FUNCTION_KIND:
-            return CompilerSettings.getInstance().getSystemBits() / SystemBits.BITS_PER_BYTE
+            return OperatingSystem.getInstance().getSystemBits() / SystemBits.BITS_PER_BYTE
 
         if this.kind == BLOB_KIND:
         {

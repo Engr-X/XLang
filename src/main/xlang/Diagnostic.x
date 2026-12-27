@@ -277,6 +277,12 @@ struct Diagnostic
     // Diagnostic code for incompatible modifiers on the same declaration.
     static val ILLEGAL_COMBINATION_OF_MODIFIERS: int = 34
 
+    // Warning for an implicit conversion that may lose information.
+    static val IMPLICIT_CAST: int = 35
+
+    // Error for a conversion that is not allowed between the given types.
+    static val CANNOT_CAST: int = 36
+
 
     // Message for an invalid token.
     static val INVALID_CHARACTER_MSG: pointer<char> = "invalid token: "
@@ -388,6 +394,12 @@ struct Diagnostic
 
     // Append the conflicting modifiers.
     static val ILLEGAL_COMBINATION_OF_MODIFIERS_MSG: pointer<char> = "illegal combination of modifiers: "
+
+    // Append the source and destination types separated by " to ".
+    static val IMPLICIT_CAST_MSG: pointer<char> = "implicit cast: "
+
+    // Append the source and destination types separated by " to ".
+    static val CANNOT_CAST_MSG: pointer<char> = "cannot cast "
 
 
     /**

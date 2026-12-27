@@ -88,6 +88,14 @@ Successful lookup updates the normal type's package/class paths with `memSize = 
 There is no same-package fallback in this normal-type lookup; the selective-import
 lookup below has its own same-package rule.
 
+### Pointer size (planned)
+
+During type binding, set `memSize` on every built-in `pointer<T>` node to
+`OperatingSystem.getInstance().getSystemBits() / SystemBits.BITS_PER_BYTE`,
+even when the parser has already resolved the pointer name. This gives 4 bytes
+on a 32-bit target and 8 bytes on a 64-bit target. Bind `T` recursively so each
+level of `pointer<pointer<int>>` receives the target pointer size.
+
 ### Cache and compound types
 
 - Cache key: a cloned raw qualified-name list; value: the resolved `PackageNode`.

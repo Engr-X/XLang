@@ -271,6 +271,15 @@ struct Expression
 
 
     /**
+     * Returns the type inferred or assigned to this expression.
+     *
+     * @return                  the stored type pointer, or {@code null} if
+     *                          the type has not yet been determined
+     */
+    fun getType() -> pointer<Type> = this.inferredType
+
+
+    /**
      * Assigns an inferred type to this expression.
      *
      * <p>The supplied type is stored by reference and is not copied.

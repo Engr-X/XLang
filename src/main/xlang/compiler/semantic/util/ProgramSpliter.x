@@ -215,7 +215,7 @@ private fun splitTypeDecl(
 
 
 private fun splitProgram(
-    filePath: pointer<char>,
+    sourcePath: pointer<char>,
     program: pointer<Program>,
     diagnostics: pointer<Diagnostics>
 ) -> pointer<ArrayList>
@@ -226,8 +226,9 @@ private fun splitProgram(
     val preprocessSettings: pointer<ArrayList> = program.getPreprocessSettings()
 
     // 2. Resolve the generated outer-class name.
-    val config: pointer<CompilerSettings> = new CompilerSettings(filePath).setAll(preprocessSettings)
-    val outerClassName: pointer<char> = config.getOuterClass()
+    val sourcePathName: pointer<char> = File.extractName(sourcePath)
+    val config: pointer<CompilerSettings> = new CompilerSettings(sourcePathName).registerAll(preprocessSettings)
+    val outerClassName: pointer<char> = config.getOuterClassName()
 
     // 3. Classify the top-level program members by declaration kind.
     val splitMembers: pointer<SplitterMembers> = new SplitterMembers(program)
@@ -251,7 +252,7 @@ private fun splitProgram(
                         diagnostics.push(Diagnostic.makeError(
                             Diagnostic.CANNOT_PARSE,
                             new SourceLocation(
-                                filePath,
+                                sourcePath,
                                 token.pos.offset,
                                 token.pos.line,
                                 token.pos.column,
@@ -282,7 +283,7 @@ private fun splitProgram(
         structItem.addModifier(Modifier.fromStatic())
 
         val normalizedProgram: pointer<NormalizedProgram> = NormalizedProgram.fromStruct(
-            filePath,
+            sourcePath,
             preprocessSettings,
             program.getPackageDeclaration(),
             newImports.clone(),
@@ -319,7 +320,7 @@ private fun splitProgram(
 
     // 7. Convert the generated outer class into a normalized program.
     val normalizedOuterClass: pointer<NormalizedProgram> = NormalizedProgram.fromStruct(
-        filePath,
+        sourcePath,
         preprocessSettings,
         program.getPackageDeclaration(),
         imports,
