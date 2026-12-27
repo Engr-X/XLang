@@ -121,7 +121,7 @@ private fun checkOnceAfterSplit(declaration: pointer<ImportDeclaration>) -> int
     }
 
     // Each attempt to resolve the missing target emits one error.
-    SemanticBind.bind(programs, diagnostics)
+    SemanticBind.bind(programs, diagnostics, null)
     return if declaration.isResolved() && diagnostics.getErrorCount() == 1: 0 else: 3
 }
 

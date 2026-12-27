@@ -24,11 +24,16 @@
 package xlang.compiler.semantic.bind
 
 import xlang.Diagnostics
+import xlang.compiler.CompileConfig
 import xlang.compiler.semantic.structure.PackageTree
 import xlang.util.ArrayList
 
 
-fun bind(nPrograms: pointer<ArrayList>, diagnostics: pointer<Diagnostics>)
+fun bind(
+    nPrograms: pointer<ArrayList>,
+    diagnostics: pointer<Diagnostics>,
+    compileConfig: pointer<CompileConfig>
+)
 {
     if nPrograms == null || diagnostics == null || diagnostics.hasError():
         return
@@ -41,7 +46,7 @@ fun bind(nPrograms: pointer<ArrayList>, diagnostics: pointer<Diagnostics>)
         return
 
     // step 2: bind program types
-    TypeBind.bind(nPrograms, tree, diagnostics)
+    TypeBind.bind(nPrograms, tree, compileConfig, diagnostics)
 
     if diagnostics.hasError():
         return

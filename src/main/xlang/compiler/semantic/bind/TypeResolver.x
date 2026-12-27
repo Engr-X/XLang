@@ -26,6 +26,7 @@ package xlang.compiler.semantic.bind
 import xlang.Diagnostic
 import xlang.Diagnostics
 import xlang.SourceLocation
+import xlang.compiler.CompileConfig
 import xlang.compiler.parser.program.ImportDeclaration
 import xlang.compiler.parser.program.Modifier
 import xlang.compiler.parser.program.NamespaceImport
@@ -44,6 +45,8 @@ import xlang.util.HashMap
 import xlang.util.string.String
 import xlang.util.string.StringBuilder
 
+
+private val MAGIC_POINTER_NODE: pointer<PackageNode> = 0x01 as pointer<PackageNode>
 
 private fun cannotResolveTypeError(
     sourcePath: pointer<char>,
@@ -199,6 +202,7 @@ private fun normalTypeBind(
     unsolvedType: pointer<NormalType>,
     currentProgram: pointer<NormalizedProgram>,
     packageTree: pointer<PackageTree>,
+    compileConfig: pointer<CompileConfig>,
     diagnostics: pointer<Diagnostics>
 ) -> pointer<PackageNode>
 {
@@ -215,6 +219,14 @@ private fun normalTypeBind(
     val firstTypeName: pointer<char> = (typeQName.get(0) as pointer<pointer<char>>).deref
     var sameTypeTree: bool = false
     var firstMatchedNode: pointer<PackageNode> = null
+
+    // resolve pointer type
+    if typeQNameLength == 1 && String.streq(firstTypeName, "pointer"):
+    {
+        val pointerSize: int = if compileConfig == null: 8 else: compileConfig.getPointerSize()
+        unsolvedType.update(String.split("xlang.primary", "."), typeQName.clone(), pointerSize)
+        return MAGIC_POINTER_NODE
+    }
 
     // check current class
     if String.streq(firstTypeName, currentProgram.getTypeName()):
@@ -298,6 +310,7 @@ private fun normalTypeBind(
     if packagePath == null || qualifiedTypeName == null:
         return null
 
+    // all primary type are resolved the final one will be calc the class or a type size ...
     unsolvedType.update(packagePath, qualifiedTypeName, -1)
 
     return matchedNode
@@ -312,17 +325,21 @@ struct TypeResolveCache
 
     private var packageTree: pointer<PackageTree>
 
+    private var compileConfig: pointer<CompileConfig>
+
     private var diagnostics: pointer<Diagnostics>
 
 
     constructor(
         currentProgram: pointer<NormalizedProgram>, 
         packageTree: pointer<PackageTree>,
+        compileConfig: pointer<CompileConfig>,
         diagnostics: pointer<Diagnostics>
     )
     {
         this.currentProgram = currentProgram
         this.packageTree = packageTree
+        this.compileConfig = compileConfig
         this.diagnostics = diagnostics
         this.resolvedTypes = new HashMap(String.stringListEq, String.stringListHash)
     }
@@ -374,16 +391,24 @@ struct TypeResolveCache
         }
 
         val cacheKey: pointer<ArrayList> = qname.clone()
+
         val result: pointer<PackageNode> = normalTypeBind(
             unsolvedType,
             this.currentProgram,
             this.packageTree,
+            this.compileConfig,
             this.diagnostics
         )
+
+        if result == MAGIC_POINTER_NODE:
+            return MAGIC_POINTER_NODE
 
         this.putResult(cacheKey, result)
         return result
     }
+
+
+    fun hasError() -> bool = this.diagnostics != null && this.diagnostics.hasError()
 }
 
 
@@ -415,17 +440,15 @@ private fun normalTypeBindIt(
     {
         val typeArgument: pointer<Type> = unsolvedType.getTypeArgumentRef(i)
 
-        val resolvedArgument: pointer<Type> = typeBind(
-            typeArgument,
-            cache
-        )
-
-        if resolvedArgument == null:
+        if typeBind(typeArgument, cache) == null:
             success = false
     }
 
-    if !success: 
+    if !success:
         return null
+
+    if node == MAGIC_POINTER_NODE:
+        return unsolvedType
 
     // try to find MapEntry?I..D~ in same package
     val packagePath: pointer<ArrayList> = unsolvedType.getPackagePath()

@@ -102,14 +102,14 @@ private fun nullArgumentsTest() -> int
     val diagnostics: pointer<Diagnostics> = new Diagnostics()
 
     val missing: pointer<NormalizedProgram> = null
-    TypeBind.bind(missing, tree, diagnostics)
-    TypeBind.bind(program, null, diagnostics)
-    TypeBind.bind(program, tree, null)
+    TypeBind.bind(missing, tree, null, diagnostics)
+    TypeBind.bind(program, null, null, diagnostics)
+    TypeBind.bind(program, tree, null, null)
 
     if diagnostics.hasError() || type.isResolved():
         return 1
 
-    TypeBind.bind(program, tree, diagnostics)
+    TypeBind.bind(program, tree, null, diagnostics)
     return if !diagnostics.hasError() && resolvedAs(type, "example.Host"): 0 else: 2
 }
 
@@ -130,7 +130,7 @@ private fun fieldAndInitializerTest() -> int
     val program: pointer<NormalizedProgram> = registerProgram(makeProgram(body, "example"), tree)
     val diagnostics: pointer<Diagnostics> = new Diagnostics()
 
-    TypeBind.bind(program, tree, diagnostics)
+    TypeBind.bind(program, tree, null, diagnostics)
 
     if diagnostics.hasError():
         return 1
@@ -164,7 +164,7 @@ private fun functionSignatureAndBodyTest() -> int
     val program: pointer<NormalizedProgram> = registerProgram(makeProgram(body, "example"), tree)
     val diagnostics: pointer<Diagnostics> = new Diagnostics()
 
-    TypeBind.bind(program, tree, diagnostics)
+    TypeBind.bind(program, tree, null, diagnostics)
 
     if diagnostics.hasError():
         return 1
@@ -190,7 +190,7 @@ private fun constructorSignatureAndBodyTest() -> int
     val program: pointer<NormalizedProgram> = registerProgram(makeProgram(body, "example"), tree)
     val diagnostics: pointer<Diagnostics> = new Diagnostics()
 
-    TypeBind.bind(program, tree, diagnostics)
+    TypeBind.bind(program, tree, null, diagnostics)
 
     if diagnostics.hasError():
         return 1
@@ -213,7 +213,7 @@ private fun continueAfterErrorTest() -> int
     val program: pointer<NormalizedProgram> = registerProgram(makeProgram(body, "example"), tree)
     val diagnostics: pointer<Diagnostics> = new Diagnostics()
 
-    TypeBind.bind(program, tree, diagnostics)
+    TypeBind.bind(program, tree, null, diagnostics)
 
     if !diagnostics.hasError() || missing.isResolved():
         return 1
@@ -242,7 +242,7 @@ private fun qualifiedTypeTest() -> int
     val diagnostics: pointer<Diagnostics> = new Diagnostics()
 
     val registered: pointer<NormalizedProgram> = programs.get(0) as pointer<NormalizedProgram>
-    TypeBind.bind(registered, tree, diagnostics)
+    TypeBind.bind(registered, tree, null, diagnostics)
     return if !diagnostics.hasError() && resolvedAs(type, "other.Target"): 0 else: 1
 }
 
@@ -266,8 +266,8 @@ private fun programCacheIsolationTest() -> int
 
     val registeredFirst: pointer<NormalizedProgram> = programs.get(0) as pointer<NormalizedProgram>
     val registeredSecond: pointer<NormalizedProgram> = programs.get(1) as pointer<NormalizedProgram>
-    TypeBind.bind(registeredFirst, tree, diagnostics)
-    TypeBind.bind(registeredSecond, tree, diagnostics)
+    TypeBind.bind(registeredFirst, tree, null, diagnostics)
+    TypeBind.bind(registeredSecond, tree, null, diagnostics)
 
     if diagnostics.hasError():
         return 1
@@ -301,7 +301,7 @@ private fun checkPointerBinding(source: pointer<char>, expected: pointer<char>) 
     body.addMember(Member.fromField(new Field("value", type)))
     val tree: pointer<PackageTree> = new PackageTree()
     val program: pointer<NormalizedProgram> = registerProgram(makeProgram(body, "example"), tree)
-    TypeBind.bind(program, tree, diagnostics)
+    TypeBind.bind(program, tree, null, diagnostics)
 
     if diagnostics.hasError():
         return 4
@@ -338,7 +338,7 @@ private fun blobSizeExpressionTest() -> int
     val program: pointer<NormalizedProgram> = registerProgram(makeProgram(body, "example"), tree)
     val diagnostics: pointer<Diagnostics> = new Diagnostics()
 
-    TypeBind.bind(program, tree, diagnostics)
+    TypeBind.bind(program, tree, null, diagnostics)
 
     if diagnostics.hasError():
         return 1
@@ -363,7 +363,7 @@ private fun blobSizeErrorTest() -> int
     val program: pointer<NormalizedProgram> = registerProgram(makeProgram(body, "example"), tree)
     val diagnostics: pointer<Diagnostics> = new Diagnostics()
 
-    TypeBind.bind(program, tree, diagnostics)
+    TypeBind.bind(program, tree, null, diagnostics)
 
     if !diagnostics.hasError() || missing.isResolved():
         return 1

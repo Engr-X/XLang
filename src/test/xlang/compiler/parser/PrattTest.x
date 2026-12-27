@@ -9,11 +9,14 @@ package xlang.compiler.parser
 import xlang.Diagnostics
 import xlang.compiler.lexer.Tokenizer
 import xlang.compiler.parser.expression.Expression
+import xlang.compiler.parser.expression.intrisic.SizeOf
+import xlang.compiler.type.Type
 import xlang.lexer.TokenList
 import xlang.parser.ParserResult
 import xlang.test.TestCase
 import xlang.test.TestGroup
 import xlang.test.TestUnion
+import xlang.util.ArrayList
 import xlang.util.Memory
 import xlang.util.string.String
 import xlang.util.string.StringBuilder
@@ -80,8 +83,23 @@ private fun constructorCallExpressionTest() -> int =
     expressionEquals("new Box(1, value)", "new Box(1, value)")
 
 
-private fun sizeOfExpressionTest() -> int =
-    expressionEquals("sizeof(int)", "4")
+private fun sizeOfExpressionTest() -> int
+{
+    val expression: pointer<Expression> = parseExpression("sizeof(int)")
+    if expression == null:
+        return 1
+
+    if expression.getKind() != Expression.SIZEOF_KIND || expression.getRoot() == null:
+        return 2
+
+    val sizeOf: pointer<SizeOf> = expression.getRoot() as pointer<SizeOf>
+    val target: pointer<Type> = sizeOf.getTargetType()
+    if target == null || !target.isInt():
+        return 3
+
+    val tokens: pointer<ArrayList> = sizeOf.getAllTokens()
+    return if tokens != null && tokens.length == 4: 0 else: 4
+}
 
 
 private fun functionCallExpressionTest() -> int =

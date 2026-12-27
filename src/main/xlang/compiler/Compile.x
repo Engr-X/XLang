@@ -256,7 +256,7 @@ fun compile(filePaths: pointer<ArrayList>, config: pointer<CompileConfig>)
     }
 
     // step 3: do the semantic part
-    Semantic.analyze(allFiles, diagnostics)
+    Semantic.analyze(allFiles, diagnostics, config)
 
     if diagnostics.hasError():
     {
