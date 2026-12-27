@@ -24,7 +24,6 @@
 package xlang.compiler.semantic.bind
 
 import xlang.Diagnostics
-import xlang.compiler.CompileConfig
 import xlang.compiler.parser.expression.*
 import xlang.compiler.parser.program.*
 import xlang.compiler.parser.statement.*
@@ -743,14 +742,13 @@ private fun typeBind(
 fun bind(
     nProgram: pointer<NormalizedProgram>,
     tree: pointer<PackageTree>,
-    compileConfig: pointer<CompileConfig>,
     diagnostics: pointer<Diagnostics>
 )
 {
     if nProgram == null || tree == null || diagnostics == null:
         return
 
-    val cache: pointer<TypeResolveCache> = new TypeResolveCache(nProgram, tree, compileConfig, diagnostics)
+    val cache: pointer<TypeResolveCache> = new TypeResolveCache(nProgram, tree, diagnostics)
     typeBind(nProgram, cache)
 }
 
@@ -758,7 +756,6 @@ fun bind(
 fun bind(
     nPrograms: pointer<ArrayList>,
     tree: pointer<PackageTree>,
-    compileConfig: pointer<CompileConfig>,
     diagnostics: pointer<Diagnostics>
 )
 {
@@ -768,6 +765,6 @@ fun bind(
     for (var i: int = 0; i < nPrograms.length; i++):
     {
         val nProgram: pointer<NormalizedProgram> = nPrograms.get(i) as pointer<NormalizedProgram>
-        bind(nProgram, tree, compileConfig, diagnostics)
+        bind(nProgram, tree, diagnostics)
     }
 }

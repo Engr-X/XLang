@@ -319,7 +319,7 @@ private fun qualifiedGenericTypeTest() -> int
 
     val pointerType: pointer<NormalType> = pointerArgument.getHost() as pointer<NormalType>
 
-    if pointerType == null || pointerType.isResolved() || pointerType.genericCount() != 1:
+    if pointerType == null || !pointerType.isResolved() || pointerType.genericCount() != 1:
         return 6
 
     val pairArgument: pointer<Type> = pointerType.getTypeArgument(0)
@@ -371,7 +371,7 @@ private fun deepQualifiedGenericTypeTest() -> int
 
     val outerPointer: pointer<NormalType> = outerPointerArgument.getHost() as pointer<NormalType>
 
-    if outerPointer == null || outerPointer.isResolved() || outerPointer.genericCount() != 1:
+    if outerPointer == null || !outerPointer.isResolved() || outerPointer.genericCount() != 1:
         return 4
 
     val threadArgument: pointer<Type> = outerPointer.getTypeArgument(0)
@@ -385,7 +385,7 @@ private fun deepQualifiedGenericTypeTest() -> int
     val innerPointer: pointer<NormalType> = innerPointerArgument.getHost() as pointer<NormalType>
 
     if threadType == null || threadType.isResolved() || threadType.genericCount() != 0 ||
-        innerPointer == null || innerPointer.isResolved() || innerPointer.genericCount() != 1:
+        innerPointer == null || !innerPointer.isResolved() || innerPointer.genericCount() != 1:
         return 6
 
     val pairArgument: pointer<Type> = innerPointer.getTypeArgument(0)
@@ -421,7 +421,7 @@ private fun pointerBlobTypeTest() -> int
     if pointerType == null:
         return 2
 
-    if pointerType.isResolved() || pointerType.getMemSize() != -1:
+    if !pointerType.isResolved() || pointerType.getMemSize() != 8:
         return 3
 
     if pointerType.genericCount() != 1:
@@ -451,7 +451,7 @@ private fun nestedPointerBlobTypeTest() -> int
     val outerPointer: pointer<NormalType> = parsedType.getHost() as pointer<NormalType>
 
     if outerPointer == null ||
-        outerPointer.isResolved() ||
+        !outerPointer.isResolved() ||
         outerPointer.genericCount() != 1:
         return 2
 
@@ -463,7 +463,7 @@ private fun nestedPointerBlobTypeTest() -> int
     val innerPointer: pointer<NormalType> = innerPointerType.getHost() as pointer<NormalType>
 
     if innerPointer == null ||
-        innerPointer.isResolved() ||
+        !innerPointer.isResolved() ||
         innerPointer.genericCount() != 1:
         return 4
 

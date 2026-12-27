@@ -327,7 +327,7 @@ private fun materializedGenericTest() -> int
 
     val diagnostics: pointer<Diagnostics> = new Diagnostics()
     val cache: pointer<TypeResolveCache> =
-        new TypeResolveCache(null, new PackageTree(), null, diagnostics)
+        new TypeResolveCache(null, new PackageTree(), diagnostics)
     val bound: pointer<Type> = TypeResolver.typeBind(Type.fromNormal(list), cache)
 
     if bound == null || bound.getHost() != list || diagnostics.hasError():

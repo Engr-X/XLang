@@ -369,14 +369,14 @@ private fun makePointerType(results: pointer<ArrayList>) -> pointer<*>
         getContainerValue(results, 2) as pointer<Type>
     val greaterToken: pointer<Token> =
         getContainerValue(results, 3) as pointer<Token>
-    val normalType: pointer<NormalType> =
-        NormalType.unresolved(pointerToken.text)
+    val type: pointer<Type> = Type.pointerType()
+    val normalType: pointer<NormalType> = type.getHost() as pointer<NormalType>
 
     normalType.addToken(pointerToken)
     normalType.addToken(lessToken)
-    normalType.addTypeArgument(argument)
+    normalType.removeAllTypeArguments().addTypeArgument(argument)
     normalType.addToken(greaterToken)
-    return new TempType(Type.fromNormal(normalType))
+    return new TempType(type)
 }
 
 private fun makeVoidPointerType(results: pointer<ArrayList>) -> pointer<*>
@@ -391,16 +391,16 @@ private fun makeVoidPointerType(results: pointer<ArrayList>) -> pointer<*>
         getContainerValue(results, 3) as pointer<Token>
     val voidToken: pointer<Token> =
         new Token(Tokenizer.KW_VOID, starToken.pos, "void")
-    val argument: pointer<Type> = Type.fromNormal(
-        NormalType.voidType().addToken(voidToken))
-    val normalType: pointer<NormalType> =
-        NormalType.unresolved(pointerToken.text)
+    val type: pointer<Type> = Type.pointerType()
+    val normalType: pointer<NormalType> = type.getHost() as pointer<NormalType>
+    val argument: pointer<Type> = normalType.getTypeArgumentRef(0)
+    val voidType: pointer<NormalType> = argument.getHost() as pointer<NormalType>
 
     normalType.addToken(pointerToken)
     normalType.addToken(lessToken)
-    normalType.addTypeArgument(argument)
+    voidType.addToken(voidToken)
     normalType.addToken(greaterToken)
-    return new TempType(Type.fromNormal(normalType))
+    return new TempType(type)
 }
 
 private fun makeFunctionType(results: pointer<ArrayList>) -> pointer<*>

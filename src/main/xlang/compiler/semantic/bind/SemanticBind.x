@@ -46,7 +46,7 @@ fun bind(
         return
 
     // step 2: bind program types
-    TypeBind.bind(nPrograms, tree, compileConfig, diagnostics)
+    TypeBind.bind(nPrograms, tree, diagnostics)
 
     if diagnostics.hasError():
         return
