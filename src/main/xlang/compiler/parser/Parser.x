@@ -595,7 +595,7 @@ private fun makeExprFromAtom(results: pointer<ArrayList>) -> pointer<*>
 private fun makeExprFromSizeOf(results: pointer<ArrayList>) -> pointer<*>
 {
     val sizeOf: pointer<SizeOf> = getContainerValue(results, 0) as pointer<SizeOf>
-    return sizeOf.toExpression()
+    return Expression.fromSizeOf(sizeOf)
 }
 
 private fun makeExprFromBlockExpr(results: pointer<ArrayList>) -> pointer<*>

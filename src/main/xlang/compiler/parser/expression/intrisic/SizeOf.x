@@ -140,27 +140,29 @@ struct SizeOf
 
 
     /**
-     * Converts this {@code sizeof} operation into an integer literal expression.
+     * Retrieves the storage size of this type in bytes.
      *
-     * <p>The memory size of {@code targetType} is obtained through
-     * {@code Type.getMemSize()} and converted into an automatically generated
-     * integer literal.
+     * <p>Function and pointer types use the pointer size of the configured
+     * compilation target. If {@code config} is {@code null}, a new default
+     * CompileConfig instance is used.
      *
-     * <p>All tokens associated with the original {@code sizeof} expression are
-     * attached to the generated expression as extra tokens so that source
-     * information can be preserved after constant folding.
+     * <p>Blob and normal types delegate the size calculation to their
+     * corresponding concrete type instances.
      *
-     * <p>If no target type is available, this method returns {@code null}.
+     * <p>If the underlying type instance is {@code null} or the type kind
+     * is unsupported, this method returns zero.
      *
-     * @return                  a pointer to the generated integer expression, or {@code null}
-     *                          if the target type is unavailable
+     * @param config            a pointer to the compilation configuration,
+     *                          or null to use the default configuration.
+     * @return                  the storage size in bytes,
+     *                          or zero if the size is unavailable.
      */
-    fun toExpression() -> pointer<Expression>
+    fun toExpression(config: pointer<CompileConfig>) -> pointer<Expression>
     {
         if this.targetType == null:
             return null
 
-        val result: pointer<Expression> = SizeOf.intExpression(this.targetType.getMemSize())
+        val result: pointer<Expression> = SizeOf.intExpression(this.targetType.getMemSize(config))
 
         val tokens: pointer<ArrayList> = this.getAllTokens()
 

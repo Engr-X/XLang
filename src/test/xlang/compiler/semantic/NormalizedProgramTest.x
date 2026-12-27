@@ -272,7 +272,7 @@ private fun toTypeTest() -> int
         return 1
 
     val normal: pointer<NormalType> = type.getHost() as pointer<NormalType>
-    if !normal.isResolved() || type.getMemSize() != -1:
+    if !normal.isResolved() || type.getMemSize(null) != -1:
         return 2
 
     val packagePath: pointer<ArrayList> = normal.getPackagePath()

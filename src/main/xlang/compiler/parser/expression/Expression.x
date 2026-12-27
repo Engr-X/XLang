@@ -25,6 +25,7 @@ package xlang.compiler.parser.expression
 
 import xlang.lexer.Token
 import xlang.lexer.TokenPosition
+import xlang.compiler.parser.expression.intrisic.SizeOf
 import xlang.compiler.parser.stmtexpr.Block
 import xlang.compiler.parser.stmtexpr.IfExpression
 import xlang.util.ArrayList
@@ -82,6 +83,9 @@ struct Expression
 
     // Identifies an if-else expression.
     static val IFELSE_BRANCH_KIND: int = 12
+
+    // from sizeof function
+    static val SIZEOF_KIND: int = 13
 
 
     /**
@@ -200,6 +204,20 @@ struct Expression
      */
     inline static fun fromIfElseExpr(branch: pointer<IfElseExpression>) -> pointer<Expression> =
         new Expression(IFELSE_BRANCH_KIND, branch)
+
+
+    /**
+     * Creates an expression representing a sizeof intrinsic operation.
+     *
+     * The supplied SizeOf instance is stored directly as the underlying
+     * expression node without being copied or cloned.
+     *
+     * @param sizeofFunc        a pointer to the SizeOf intrinsic instance.
+     * @return                  a newly allocated Expression instance
+     *                          of SIZEOF_KIND.
+     */
+    inline static fun fromSizeOf(sizeofFunc: pointer<SizeOf>) -> pointer<Expression> =
+        new Expression(SIZEOF_KIND, sizeofFunc)
 
 
     /**

@@ -46,6 +46,7 @@ import xlang.compiler.semantic.bind.TypeBindTest
 import xlang.compiler.semantic.bind.SelectiveImportBindTest
 import xlang.compiler.semantic.structure.PackageTreeTest
 import xlang.compiler.type.NormalTypeTest
+import xlang.compiler.type.TypeTest
 import xlang.parser.ParserUtilTest
 import xlang.parser.PrattParserTest
 import xlang.parser.RecursiveParserTest
@@ -66,7 +67,7 @@ private fun getTestGroup() -> pointer<TestGroup>
 {
     val result: pointer<TestGroup> = new TestGroup("xlang")
     val testGroupSpace: blob[sizeof(pointer<TestGroup>) * 100]
-    val testGroupLength: int = 29
+    val testGroupLength: int = 30
     val testGroups: pointer<pointer<TestGroup>> = testGroupSpace as pointer<pointer<TestGroup>>
 
     testGroups[0] = StringTest.TEST_GROUP
@@ -101,6 +102,7 @@ private fun getTestGroup() -> pointer<TestGroup>
     testGroups[26] = ImportAPITest.TEST_GROUP
     testGroups[27] = SelectiveImportBindTest.TEST_GROUP
     testGroups[28] = MemberCheckTest.TEST_GROUP
+    testGroups[29] = TypeTest.TEST_GROUP
 
     for (var i = 0; i < testGroupLength; i++):
     {

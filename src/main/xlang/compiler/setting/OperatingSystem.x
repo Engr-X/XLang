@@ -211,4 +211,15 @@ struct OperatingSystem
         this.operatingSystem = operatingSystem
         return this
     }
+
+
+    /**
+     * Retrieves the pointer size in bytes based on the configured system bit width.
+     *
+     * The pointer size is calculated by dividing the system bit width
+     * by SystemBits.BITS_PER_BYTE.
+     *
+     * @return                  the size of a pointer in bytes.
+     */
+    fun getPointerSize() -> int = this.systemBits / SystemBits.BITS_PER_BYTE
 }

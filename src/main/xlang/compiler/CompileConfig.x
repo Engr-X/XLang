@@ -25,6 +25,8 @@
 
 package xlang.compiler
 
+import xlang.compiler.setting.OperatingSystem
+import xlang.compiler.setting.SystemBits
 import xlang.util.HashMap
 import xlang.util.IO
 import xlang.util.string.String
@@ -76,6 +78,23 @@ struct CompileConfig
      */
     private static val ROOT_DIR_KEY: pointer<char> = "rootdir"
 
+    // Identifies the target platform for the generated code.
+    private static val TARGET_PLATFORM_KEY: pointer<char> = "target_platform"
+
+    // Identifies the pointer width in bits on the target platform.
+    private static val TARGET_PLATFORM_BITS_KEY: pointer<char> = "target_platform_bits"
+
+
+    /**
+     * Stores the operating-system information of the host environment
+     * in which the compiler is running.
+     *
+     * The host operating system and system bit width are used as
+     * default values when the corresponding compilation target
+     * options are not explicitly configured.
+     */
+    private val hostPlateform: pointer<OperatingSystem>
+
     /**
      * Stores the current working directory captured during initialization.
      *
@@ -114,8 +133,8 @@ struct CompileConfig
     constructor()
     {
         this.options = new HashMap(compileOptionNameEq, String.strHash)
-
         this.currentDir = IO.getCurrentDir()
+        this.hostPlateform = OperatingSystem.getInstance()
     }
 
 
@@ -225,6 +244,16 @@ struct CompileConfig
 
 
     /**
+     * Sets the optimisation level used during compilation.
+     *
+     * @param level             the desired compiler optimisation level.
+     * @return                  this CompileConfig instance for method chaining.
+     */
+    fun setOptimiseLevel(level: int) -> pointer<CompileConfig> =
+        this.setInt(OPTIMISE_LEVEL_KEY, level)
+
+
+    /**
      * Retrieves the configured compiler optimization level.
      *
      * If an optimization level has been explicitly configured,
@@ -241,10 +270,25 @@ struct CompileConfig
             0
 
 
-    fun setOptimiseLevel(level: int) -> pointer<CompileConfig> =
-        this.setInt(OPTIMISE_LEVEL_KEY, level)
+    /**
+     * Sets the root directory used for compilation.
+     *
+     * @param rootDir           a pointer to the root directory path,
+     *                          or null to use the current directory.
+     * @return                  this CompileConfig instance for method chaining.
+     */
+    fun setRootDir(rootDir: pointer<char>) -> pointer<CompileConfig> =
+        this.set(ROOT_DIR_KEY, rootDir as long)
 
 
+    /**
+     * Retrieves the root directory used for compilation.
+     *
+     * If no root directory has been explicitly configured, the
+     * current directory is returned as the default.
+     *
+     * @return                  a pointer to the effective root directory path.
+     */
     fun getRootDir() -> pointer<char>
     {
         val rootDir: pointer<char> = this.getPtr(ROOT_DIR_KEY) as pointer<char>
@@ -252,6 +296,73 @@ struct CompileConfig
     }
 
 
-    fun setRootDir(rootDir: pointer<char>) -> pointer<CompileConfig> =
-        this.set(ROOT_DIR_KEY, rootDir as long)
+    /**
+     * Sets the target operating-system platform for compilation.
+     *
+     * The target platform may differ from the host platform,
+     * allowing the compiler to be configured for cross-compilation.
+     *
+     * @param platform          the target operating-system identifier
+     *                          defined by Platform.
+     * @return                  this CompileConfig instance for method chaining.
+     */
+    fun setTargetPlatform(platform: int) -> pointer<CompileConfig> =
+        this.setInt(TARGET_PLATFORM_KEY, platform)
+
+
+    /**
+     * Retrieves the effective target operating-system platform.
+     *
+     * If no target platform has been explicitly configured,
+     * the operating system of the host platform is returned.
+     *
+     * @return                  the target operating-system identifier.
+     */
+    fun getTargetPlatform() -> int = if this.options.containsKey(TARGET_PLATFORM_KEY):
+            this.getInt(TARGET_PLATFORM_KEY)
+        else:
+            this.hostPlateform.getOperatingSystem()
+
+
+    /**
+     * Sets the system bit width of the compilation target.
+     *
+     * The configured bit width may differ from that of the host system.
+     *
+     * @param platformBits      the target system bit width,
+     *                          as defined by SystemBits.
+     * @return                  this CompileConfig instance for method chaining.
+     */
+    fun setTargetPlatformBits(platformBits: int) -> pointer<CompileConfig> =
+        this.setInt(TARGET_PLATFORM_BITS_KEY, platformBits)
+
+
+    /**
+     * Retrieves the effective system bit width of the compilation target.
+     *
+     * If no target system bit width has been explicitly configured,
+     * the system bit width of the host platform is returned.
+     *
+     * @return                  the target system bit width in bits.
+     */
+    fun getTargetPlatformBits() -> int = if this.options.containsKey(TARGET_PLATFORM_BITS_KEY):
+            this.getInt(TARGET_PLATFORM_BITS_KEY)
+        else:
+            this.hostPlateform.getSystemBits()
+
+
+    /**
+     * Retrieves the pointer size in bytes for the compilation target.
+     *
+     * The pointer size is calculated by dividing the effective target
+     * system bit width by SystemBits.BITS_PER_BYTE.
+     *
+     * @return                  the target pointer size in bytes.
+     *
+     * @note                    The returned size is based on the target
+     *                          configuration rather than directly on the
+     *                          host system, allowing architecture-dependent
+     *                          size calculations during cross-compilation.
+     */
+    fun getPointerSize() -> int = this.getTargetPlatformBits() / SystemBits.BITS_PER_BYTE
 }

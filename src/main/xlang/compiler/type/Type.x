@@ -25,8 +25,7 @@
 package xlang.compiler.type
 
 import xlang.Diagnostic
-import xlang.compiler.setting.OperatingSystem
-import xlang.compiler.setting.SystemBits
+import xlang.compiler.CompileConfig
 import xlang.lexer.Token
 import xlang.parser.ParserUtil
 import xlang.util.ArrayList
@@ -367,6 +366,33 @@ struct Type
 
 
     /**
+     * Checks whether this type represents a normal type.
+     *
+     * @return                  true if this type is of NORMAL_KIND;
+     *                          false otherwise.
+     */
+    fun isNormalType() -> bool = this.kind == NORMAL_KIND
+
+
+    /**
+     * Checks whether this type represents a function type.
+     *
+     * @return                  true if this type is of FUNCTION_KIND;
+     *                          false otherwise.
+     */
+    fun isFunctionType() -> bool = this.kind == FUNCTION_KIND
+
+
+    /**
+     * Checks whether this type represents a blob type.
+     *
+     * @return                  true if this type is of BLOB_KIND;
+     *                          false otherwise.
+     */
+    fun isBlobType() -> bool = this.kind == BLOB_KIND
+
+
+    /**
      * Returns the host object associated with this type.
      *
      * <p>The host stores the underlying object or declaration represented by the
@@ -420,22 +446,154 @@ struct Type
 
 
     /**
-     * Returns the storage size of this type in bytes.
+     * Retrieves the name of the underlying resolved normal type.
      *
-     * Function types and normal pointer types use the configured target pointer
-     * width. Blob and normal types delegate to their concrete type information.
-     * Parsed built-in normal types are recognized by name because their memory
-     * size may not have been resolved by TypeParser yet.
+     * If the underlying type is null, is not a normal type, or has
+     * not yet been resolved, this method returns null.
      *
-     * @return                  storage size in bytes, or zero when unavailable
+     * @return                  a pointer to the resolved normal type name,
+     *                          or null if the name is unavailable.
      */
-    fun getMemSize() -> int
+    private fun getResolvedNormalName() -> pointer<char>
+    {
+        if this.host == null || this.kind != NORMAL_KIND:
+            return null
+
+        val type: pointer<NormalType> = this.host as pointer<NormalType>
+
+        if !type.isResolved():
+            return null
+
+        return type.toString().getText()
+    }
+
+
+    /**
+     * Checks whether this type represents the resolved built-in void type.
+     *
+     * @return                  true if this type is xlang.primary.void;
+     *                          false otherwise.
+     */
+    fun isVoid() -> bool = String.streq(this.getResolvedNormalName(), "xlang.primary.void")
+
+
+    /**
+     * Checks whether this type represents the resolved built-in boolean type.
+     *
+     * @return                  true if this type is xlang.primary.bool;
+     *                          false otherwise.
+     */
+    fun isBool() -> bool = String.streq(this.getResolvedNormalName(), "xlang.primary.bool")
+
+
+    /**
+     * Checks whether this type represents the resolved built-in character type.
+     *
+     * @return                  true if this type is xlang.primary.char;
+     *                          false otherwise.
+     */
+    fun isChar() -> bool = String.streq(this.getResolvedNormalName(), "xlang.primary.char")
+
+
+    /**
+     * Checks whether this type represents the resolved built-in byte type.
+     *
+     * @return                  true if this type is xlang.primary.byte;
+     *                          false otherwise.
+     */
+    fun isByte() -> bool = String.streq(this.getResolvedNormalName(), "xlang.primary.byte")
+
+
+    /**
+     * Checks whether this type represents the resolved built-in short integer type.
+     *
+     * @return                  true if this type is xlang.primary.short;
+     *                          false otherwise.
+     */
+    fun isShort() -> bool = String.streq(this.getResolvedNormalName(), "xlang.primary.short")
+
+
+    /**
+     * Checks whether this type represents the resolved built-in integer type.
+     *
+     * @return                  true if this type is xlang.primary.int;
+     *                          false otherwise.
+     */
+    fun isInt() -> bool = String.streq(this.getResolvedNormalName(), "xlang.primary.int")
+
+
+    /**
+     * Checks whether this type represents the resolved built-in long integer type.
+     *
+     * @return                  true if this type is xlang.primary.long;
+     *                          false otherwise.
+     */
+    fun isLong() -> bool = String.streq(this.getResolvedNormalName(), "xlang.primary.long")
+
+
+    /**
+     * Checks whether this type represents the resolved built-in
+     * single-precision floating-point type.
+     *
+     * @return                  true if this type is xlang.primary.float;
+     *                          false otherwise.
+     */
+    fun isFloat() -> bool = String.streq(this.getResolvedNormalName(), "xlang.primary.float")
+
+
+    /**
+     * Checks whether this type represents the resolved built-in
+     * double-precision floating-point type.
+     *
+     * @return                  true if this type is xlang.primary.double;
+     *                          false otherwise.
+     */
+    fun isDouble() -> bool = String.streq(this.getResolvedNormalName(), "xlang.primary.double")
+
+
+    /**
+     * Checks whether this type represents a resolved built-in pointer type.
+     *
+     * Unlike other built-in type checks, this method performs a prefix
+     * comparison to accommodate pointer types with type arguments.
+     *
+     * @return                  true if the resolved normal type name begins
+     *                          with xlang.primary.pointer; false otherwise.
+     */
+    fun isPointer() -> bool =
+        String.strstr(this.getResolvedNormalName(), "xlang.primary.pointer", false) == 0
+
+
+    /**
+     * Retrieves the storage size of this type in bytes.
+     *
+     * <p>Function and pointer types use the pointer size of the configured
+     * compilation target. If {@code config} is {@code null}, a new default
+     * CompileConfig instance is used.
+     *
+     * <p>Blob and normal types delegate the size calculation to their
+     * corresponding concrete type instances.
+     *
+     * <p>If the underlying type instance is {@code null} or the type kind
+     * is unsupported, this method returns zero.
+     *
+     * @param config            a pointer to the compilation configuration,
+     *                          or null to use the default configuration.
+     * @return                  the storage size in bytes,
+     *                          or zero if the size is unavailable.
+     */
+    fun getMemSize(config: pointer<CompileConfig>) -> int
     {
         if this.host == null:
             return 0
 
-        if this.kind == FUNCTION_KIND:
-            return OperatingSystem.getInstance().getSystemBits() / SystemBits.BITS_PER_BYTE
+        if this.kind == FUNCTION_KIND || this.isPointer():
+        {
+            if config == null:
+                return 8
+
+            return config.getPointerSize()
+        }
 
         if this.kind == BLOB_KIND:
         {
